@@ -2,263 +2,388 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI事件合约预测终端</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI事件合约 V2.0</title>
+
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#080d18;color:#fff;
- font-family:Arial,"Microsoft YaHei",sans-serif;
+ margin:0;background:#080e19;color:#e8f0ff;
+ font-family:Arial,"Microsoft YaHei",sans-serif
 }
 header{
  padding:20px;text-align:center;
- background:#111a2c;border-bottom:1px solid #25334c;
+ background:#111c30;border-bottom:1px solid #263955
 }
-header h2{margin:0;color:#36d6a0}
-header p{color:#8493aa;font-size:12px}
-.container{max-width:1100px;margin:auto;padding:18px}
+header h2{color:#39e0ad;margin:0}
+header p{font-size:12px;color:#8194ad}
+.container{max-width:1200px;margin:auto;padding:16px}
 .card{
- background:#111a2c;border:1px solid #26344b;
- border-radius:12px;padding:18px;margin-bottom:15px;
+ background:#111c30;border:1px solid #263955;
+ border-radius:12px;padding:17px;margin-bottom:15px
 }
-.price{text-align:center;font-size:34px;font-weight:bold;color:#35d69a}
-.label{color:#8493aa;font-size:13px;margin-bottom:10px}
-.coins,.periods{
- display:flex;gap:10px;flex-wrap:wrap;
-}
+.title{font-size:14px;color:#91a6c2;margin-bottom:15px}
 button{
- flex:1;padding:13px;border:1px solid #34445e;
- border-radius:8px;background:#1b2940;
- color:#fff;font-size:15px;cursor:pointer;
+ background:#1d2d47;color:white;
+ border:1px solid #344b6c;border-radius:7px;
+ padding:12px 18px;cursor:pointer;font-size:14px
 }
-button.active{background:#147a64;border-color:#35d69a}
-button:hover{opacity:.85}
+button.active{background:#087e64;border-color:#35dca9}
+.flex{display:flex;gap:10px;flex-wrap:wrap}
+.flex button{flex:1}
+.price{text-align:center;font-size:34px;color:#35dca9;font-weight:bold}
+.change{text-align:center;margin-top:8px;font-size:13px}
 .grid{
- display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+ display:grid;grid-template-columns:repeat(3,1fr);gap:12px
 }
-.signal{text-align:center;padding:25px 10px}
-.signal h1{font-size:32px;margin:15px 0}
-.up{color:#35d69a}
+.signal{text-align:center}
+.signal h1{font-size:30px}
+.up{color:#35dca9}
 .down{color:#ff5268}
 .neutral{color:#f4c45e}
-.prob{
- height:10px;background:#29354b;border-radius:10px;
- overflow:hidden;margin:15px 0;
+.stats{
+ display:grid;grid-template-columns:repeat(4,1fr);gap:10px
 }
-.prob div{height:100%;background:#35d69a}
+.stat{
+ background:#192941;padding:15px;border-radius:9px;text-align:center
+}
+.stat strong{display:block;font-size:24px;color:#35dca9;margin-top:8px}
 canvas{width:100%;height:220px}
-.history{font-size:13px;line-height:2}
+.bar{
+ background:#273851;height:9px;border-radius:10px;
+ overflow:hidden;margin:12px 0
+}
+.bar div{height:100%;background:#35dca9}
 table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{padding:12px;border-bottom:1px solid #29354b;text-align:center}
-th{color:#8493aa}
-.footer{text-align:center;color:#687991;font-size:12px;padding:20px}
-@media(max-width:600px){
+td,th{
+ padding:12px 7px;text-align:center;
+ border-bottom:1px solid #293c56
+}
+th{color:#8499b5}
+.scroll{overflow-x:auto}
+.tag{
+ display:inline-block;padding:5px 10px;
+ background:#1b3049;border-radius:5px
+}
+.footer{text-align:center;color:#71849e;font-size:12px;padding:20px}
+@media(max-width:650px){
  .grid{grid-template-columns:1fr}
- .price{font-size:28px}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .price{font-size:27px}
 }
 </style>
 </head>
+
 <body>
 
 <header>
-<h2>⚡ AI EVENT PREDICTION</h2>
-<p>智能事件合约 · 短周期涨跌预测终端</p>
+<h2>⚡ AI EVENT CONTRACT V2.0</h2>
+<p>智能事件合约 · 多周期趋势预测系统</p>
 </header>
 
 <div class="container">
 
 <div class="card">
-<div class="label">选择交易币种</div>
-<div class="coins">
-<button class="active" onclick="setCoin('BTCUSDT',this)">BTC</button>
-<button onclick="setCoin('ETHUSDT',this)">ETH</button>
-<button onclick="setCoin('SOLUSDT',this)">SOL</button>
+<div class="title">选择交易币种</div>
+<div class="flex" id="coins">
+<button class="active" onclick="selectCoin('BTCUSDT',this)">BTC</button>
+<button onclick="selectCoin('ETHUSDT',this)">ETH</button>
+<button onclick="selectCoin('SOLUSDT',this)">SOL</button>
 </div>
 </div>
 
-<div class="card" style="text-align:center">
-<div class="label">实时市场价格</div>
+<div class="card">
+<div class="title">实时行情</div>
 <div class="price" id="price">加载中...</div>
-<div id="change">正在获取行情</div>
+<div class="change" id="change">等待行情</div>
 </div>
 
 <div class="card">
-<div class="label">选择预测周期</div>
-<div class="periods">
-<button class="active" onclick="setPeriod('1m',this)">1分钟</button>
-<button onclick="setPeriod('3m',this)">3分钟</button>
-<button onclick="setPeriod('5m',this)">5分钟</button>
-</div>
-</div>
-
-<div class="card">
-<div class="label">AI趋势分析</div>
+<div class="title">实时趋势 K 线</div>
 <canvas id="chart"></canvas>
 </div>
 
+<div class="card">
+<div class="title">预测周期</div>
+<div class="flex" id="periods">
+<button class="active" onclick="selectPeriod('1m',this)">1分钟</button>
+<button onclick="selectPeriod('3m',this)">3分钟</button>
+<button onclick="selectPeriod('5m',this)">5分钟</button>
+</div>
+</div>
+
 <div class="card signal">
-<div class="label">AI预测结果</div>
-<h1 id="signal" class="neutral">分析中...</h1>
-<div id="confidence">等待行情数据</div>
-<div class="prob"><div id="bar" style="width:50%"></div></div>
-<div class="label">距离下一次预测更新</div>
-<h2 id="countdown">--:--</h2>
+<div class="title">AI 综合预测信号</div>
+<h1 id="mainSignal" class="neutral">分析中...</h1>
+<div id="mainConfidence">等待数据</div>
+<div class="bar"><div id="mainBar" style="width:50%"></div></div>
+<p>距离下一轮周期结束</p>
+<h2 id="timer">00:00</h2>
 </div>
 
 <div class="grid">
 <div class="card signal">
-<div class="label">1分钟预测</div>
-<h2 id="s1">--</h2>
-<div id="p1">--</div>
+<div class="title">1分钟预测</div>
+<h1 id="s1">--</h1>
+<div id="c1">--</div>
 </div>
+
 <div class="card signal">
-<div class="label">3分钟预测</div>
-<h2 id="s3">--</h2>
-<div id="p3">--</div>
+<div class="title">3分钟预测</div>
+<h1 id="s3">--</h1>
+<div id="c3">--</div>
 </div>
+
 <div class="card signal">
-<div class="label">5分钟预测</div>
-<h2 id="s5">--</h2>
-<div id="p5">--</div>
+<div class="title">5分钟预测</div>
+<h1 id="s5">--</h1>
+<div id="c5">--</div>
 </div>
 </div>
 
 <div class="card">
-<div class="label">预测历史记录</div>
+<div class="title">技术指标分析</div>
+<div class="stats">
+<div class="stat">RSI<strong id="rsi">--</strong></div>
+<div class="stat">MACD<strong id="macd">--</strong></div>
+<div class="stat">EMA<strong id="ema">--</strong></div>
+<div class="stat">成交量<strong id="volume">--</strong></div>
+</div>
+</div>
+
+<div class="card">
+<div class="title">真实预测统计</div>
+<div class="stats">
+<div class="stat">总预测<strong id="total">0</strong></div>
+<div class="stat">正确次数<strong id="wins">0</strong></div>
+<div class="stat">错误次数<strong id="losses">0</strong></div>
+<div class="stat">真实胜率<strong id="accuracy">--</strong></div>
+</div>
+</div>
+
+<div class="card">
+<div class="title">历史预测记录</div>
+<div class="scroll">
 <table>
 <thead>
 <tr>
 <th>时间</th>
 <th>币种</th>
 <th>周期</th>
-<th>预测方向</th>
+<th>预测</th>
+<th>实际结果</th>
+<th>验证</th>
 </tr>
 </thead>
 <tbody id="history"></tbody>
 </table>
 </div>
+</div>
 
 <div class="footer">
-AI行情分析系统 · 仅供研究与模拟使用<br>
-预测概率为技术指标估算，不代表真实胜率或未来收益。
+AI EVENT CONTRACT V2.0<br>
+行情数据来源：Binance公开行情接口<br>
+本系统仅供行情研究与模拟预测，不构成投资建议。
 </div>
 
 </div>
 
 <script>
+
 let coin="BTCUSDT";
 let period="1m";
-let prices=[];
-let history=[];
+let candles=[];
+let records=[];
+let lastPredictions={};
 
-async function getData(){
+const $=id=>document.getElementById(id);
+
+async function request(url){
+ let r=await fetch(url);
+ if(!r.ok)throw Error("行情请求失败");
+ return r.json();
+}
+
+async function updatePrice(){
  try{
-  let response=await fetch(
-   `https://api.binance.com/api/v3/klines?symbol=${coin}&interval=1m&limit=100`
+  let d=await request(
+   `https://api.binance.com/api/v3/ticker/24hr?symbol=${coin}`
   );
-  if(!response.ok)throw Error("行情请求失败");
-  let data=await response.json();
-  prices=data.map(x=>Number(x[4]));
-  drawChart();
-  analyze();
+  $("price").innerText=Number(d.lastPrice).toLocaleString();
+  let ch=Number(d.priceChangePercent);
+  $("change").innerText=(ch>=0?"▲ +":"▼ ")+ch.toFixed(2)+"%";
+  $("change").className="change "+(ch>=0?"up":"down");
  }catch(e){
-  document.getElementById("signal").innerText="行情连接失败";
+  $("change").innerText="行情连接失败";
  }
 }
 
-async function getPrice(){
+async function updateCandles(){
  try{
-  let r=await fetch(
-   `https://api.binance.com/api/v3/ticker/24hr?symbol=${coin}`
+  let d=await request(
+   `https://api.binance.com/api/v3/klines?symbol=${coin}&interval=1m&limit=200`
   );
-  let d=await r.json();
-  document.getElementById("price").innerText=
-   Number(d.lastPrice).toLocaleString("en-US",{
-    minimumFractionDigits:2,
-    maximumFractionDigits:4
-   });
-  let change=Number(d.priceChangePercent);
-  document.getElementById("change").innerText=
-   (change>=0?"▲ +":"▼ ")+change.toFixed(2)+"%";
-  document.getElementById("change").style.color=
-   change>=0?"#35d69a":"#ff5268";
- }catch(e){}
+
+  candles=d.map(x=>({
+   time:x[0],
+   open:+x[1],
+   high:+x[2],
+   low:+x[3],
+   close:+x[4],
+   volume:+x[5]
+  }));
+
+  drawChart();
+  analyze();
+ }catch(e){
+  $("mainSignal").innerText="数据连接失败";
+ }
 }
 
-function setCoin(c,b){
+function ema(data,n){
+ let k=2/(n+1);
+ let result=data[0];
+ for(let x of data.slice(1)){
+  result=x*k+result*(1-k);
+ }
+ return result;
+}
+
+function calculateRSI(data){
+ let gains=0,losses=0;
+ for(let i=data.length-14;i<data.length;i++){
+  let diff=data[i]-data[i-1];
+  if(diff>0)gains+=diff;
+  else losses-=diff;
+ }
+ if(losses===0)return 100;
+ return 100-100/(1+gains/losses);
+}
+
+function calculateMACD(data){
+ let a=ema(data.slice(-50),12);
+ let b=ema(data.slice(-50),26);
+ return a-b;
+}
+
+function analyze(){
+ if(candles.length<35)return;
+
+ let closes=candles.map(x=>x.close);
+ let volumes=candles.map(x=>x.volume);
+
+ let rsi=calculateRSI(closes);
+ let fast=ema(closes.slice(-30),8);
+ let slow=ema(closes.slice(-30),21);
+ let macd=calculateMACD(closes);
+
+ let volume=volumes.at(-1);
+ let avgVolume=volumes.slice(-20).reduce((a,b)=>a+b,0)/20;
+
+ let score=0;
+
+ if(rsi<35)score+=1;
+ if(rsi>65)score-=1;
+
+ if(fast>slow)score+=2;
+ if(fast<slow)score-=2;
+
+ if(macd>0)score+=1;
+ if(macd<0)score-=1;
+
+ if(volume>avgVolume)score+=0.5;
+
+ $("rsi").innerText=rsi.toFixed(1);
+ $("macd").innerText=macd.toFixed(3);
+ $("ema").innerText=fast>slow?"多头":"空头";
+ $("ema").className=fast>slow?"up":"down";
+ $("volume").innerText=
+  (volume/avgVolume).toFixed(2)+"倍";
+
+ let signals=[
+  {p:"1m",factor:1},
+  {p:"3m",factor:1.2},
+  {p:"5m",factor:1.4}
+ ];
+
+ signals.forEach(item=>{
+  let s=score*item.factor;
+  let direction=
+   s>=3?"强烈看涨":
+   s>=1?"看涨":
+   s<=-3?"强烈看跌":
+   s<=-1?"看跌":"观望";
+
+  let confidence=Math.min(90,50+Math.abs(s)*8);
+
+  $("s"+item.p[0]).innerText=direction;
+  $("s"+item.p[0]).className=
+   direction.includes("涨")?"up":
+   direction.includes("跌")?"down":"neutral";
+
+  $("c"+item.p[0]).innerText=
+   "指标强度："+confidence.toFixed(1);
+
+  lastPredictions[item.p]={
+   direction:direction.includes("涨")?"涨":
+    direction.includes("跌")?"跌":"观望",
+   confidence,
+   price:closes.at(-1),
+   end:Date.now()+({ "1m":60000,"3m":180000,"5m":300000}[item.p])
+  };
+ });
+
+ let selected=lastPredictions[period];
+
+ $("mainSignal").innerText=directionText(selected.direction);
+ $("mainSignal").className=
+  selected.direction==="涨"?"up":
+  selected.direction==="跌"?"down":"neutral";
+
+ $("mainConfidence").innerText=
+  "指标信心指数："+selected.confidence.toFixed(1);
+
+ $("mainBar").style.width=selected.confidence+"%";
+
+ $("mainConfidence").dataset.price=selected.price;
+}
+
+function directionText(x){
+ return x==="涨"?"看涨":
+ x==="跌"?"看跌":"观望";
+}
+
+function selectCoin(c,b){
  coin=c;
- document.querySelectorAll(".coins button")
+ document.querySelectorAll("#coins button")
  .forEach(x=>x.classList.remove("active"));
  b.classList.add("active");
- prices=[];
- getData();
- getPrice();
+ candles=[];
+ lastPredictions={};
+ updatePrice();
+ updateCandles();
 }
 
-function setPeriod(p,b){
+function selectPeriod(p,b){
  period=p;
- document.querySelectorAll(".periods button")
+ document.querySelectorAll("#periods button")
  .forEach(x=>x.classList.remove("active"));
  b.classList.add("active");
  analyze();
 }
 
-function ema(data,n){
- let k=2/(n+1),v=data[0];
- for(let x of data.slice(1))v=x*k+v*(1-k);
- return v;
-}
-
-function analyze(){
- if(prices.length<30)return;
-
- let short=ema(prices.slice(-15),5);
- let long=ema(prices.slice(-30),15);
- let momentum=(prices.at(-1)-prices.at(-6))/prices.at(-6)*100;
-
- let score=(short-long)/long*100*3+momentum*2;
-
- let direction=score>0.015?"涨":
- score< -0.015?"跌":"震荡";
-
- let confidence=Math.min(85,Math.max(50,
-  50+Math.abs(score)*120));
-
- let el=document.getElementById("signal");
- el.innerText=direction;
- el.className=direction==="涨"?"up":
- direction==="跌"?"down":"neutral";
-
- document.getElementById("confidence").innerText=
- "模型方向强度："+confidence.toFixed(1)+"%";
-
- document.getElementById("bar").style.width=
- confidence+"%";
-
- ["1m","3m","5m"].forEach((p,i)=>{
-  let factor=[1,1.4,1.8][i];
-  let s=score*factor;
-  let dir=s>0.015?"看涨":s< -0.015?"看跌":"观望";
-  let node=document.getElementById("s"+p[0]);
-  node.innerText=dir;
-  node.className=dir==="看涨"?"up":
-   dir==="看跌"?"down":"neutral";
-  document.getElementById("p"+p[0]).innerText=
-   "趋势强度："+Math.min(85,50+Math.abs(s)*120).toFixed(1)+"%";
- });
-
-}
-
 function drawChart(){
- let c=document.getElementById("chart");
- let ctx=c.getContext("2d");
- c.width=c.clientWidth*devicePixelRatio;
- c.height=220*devicePixelRatio;
- ctx.scale(devicePixelRatio,devicePixelRatio);
- let w=c.clientWidth,h=220;
- ctx.clearRect(0,0,w,h);
+ let canvas=$("chart");
+ let ctx=canvas.getContext("2d");
+ let w=canvas.clientWidth;
+ let h=220;
+ let ratio=devicePixelRatio||1;
 
- let data=prices.slice(-60);
+ canvas.width=w*ratio;
+ canvas.height=h*ratio;
+ ctx.scale(ratio,ratio);
+
+ let data=candles.slice(-60).map(x=>x.close);
  if(data.length<2)return;
 
  let min=Math.min(...data);
@@ -266,53 +391,90 @@ function drawChart(){
  let range=max-min||1;
 
  ctx.beginPath();
+
  data.forEach((v,i)=>{
   let x=i/(data.length-1)*w;
   let y=h-10-(v-min)/range*(h-20);
   i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
  });
- ctx.strokeStyle="#35d69a";
+
+ ctx.strokeStyle="#35dca9";
  ctx.lineWidth=2;
  ctx.stroke();
 }
 
-function saveHistory(){
- let s=document.getElementById("signal").innerText;
- if(!["涨","跌"].includes(s))return;
+function verifyPredictions(){
+ let now=Date.now();
 
- history.unshift({
-  time:new Date().toLocaleTimeString(),
-  coin,period,s
+ Object.entries(lastPredictions).forEach(([p,pred])=>{
+  if(pred.end>now)return;
+  if(pred.saved)return;
+
+  let current=candles.at(-1).close;
+  let actual=current>pred.price?"涨":
+   current<pred.price?"跌":"平";
+
+  let correct=pred.direction===actual;
+
+  records.unshift({
+   time:new Date().toLocaleTimeString(),
+   coin,period:p,
+   direction:pred.direction,
+   actual,
+   correct
+  });
+
+  pred.saved=true;
  });
- history=history.slice(0,20);
 
- document.getElementById("history").innerHTML=
- history.map(x=>`
+ records=records.slice(0,100);
+ renderHistory();
+}
+
+function renderHistory(){
+ let valid=records.filter(x=>x.actual!=="平");
+ let wins=valid.filter(x=>x.correct).length;
+ let losses=valid.length-wins;
+
+ $("total").innerText=valid.length;
+ $("wins").innerText=wins;
+ $("losses").innerText=losses;
+ $("accuracy").innerText=valid.length?
+  (wins/valid.length*100).toFixed(1)+"%":"--";
+
+ $("history").innerHTML=records.map(x=>`
  <tr>
  <td>${x.time}</td>
  <td>${x.coin}</td>
  <td>${x.period}</td>
- <td class="${x.s==="涨"?"up":"down"}">${x.s}</td>
- </tr>`).join("");
+ <td>${x.direction}</td>
+ <td>${x.actual}</td>
+ <td class="${x.correct?"up":"down"}">
+ ${x.correct?"正确":"错误"}
+ </td>
+ </tr>
+ `).join("");
 }
 
-function countdown(){
- let now=Date.now();
+function timer(){
  let duration=period==="1m"?60000:
  period==="3m"?180000:300000;
- let remain=duration-now%duration;
- document.getElementById("countdown").innerText=
- Math.floor(remain/60000)+":"+
+
+ let remain=duration-Date.now()%duration;
+
+ $("timer").innerText=
+ String(Math.floor(remain/60000)).padStart(2,"0")+":"+
  String(Math.floor(remain%60000/1000)).padStart(2,"0");
 }
 
-getData();
-getPrice();
+updatePrice();
+updateCandles();
 
-setInterval(getData,10000);
-setInterval(getPrice,3000);
-setInterval(countdown,1000);
-setInterval(saveHistory,60000);
+setInterval(updatePrice,3000);
+setInterval(updateCandles,10000);
+setInterval(timer,1000);
+setInterval(verifyPredictions,1000);
+
 </script>
 </body>
 </html>
