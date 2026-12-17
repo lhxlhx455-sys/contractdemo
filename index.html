@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>K线条件面板 · 多源 · 带历史命中率</title>
+  <title>K线条件面板 · 模拟战绩</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root { color-scheme: dark; }
@@ -14,17 +14,26 @@
     input { width: 120px; text-transform: uppercase; }
     button { cursor: pointer; }
     button.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-    .card { margin: 12px 16px; padding: 16px; border-radius: 12px; border: 1px solid #1c2633; background: #0f151d; }
-    .signal { font-size: 30px; font-weight: 700; margin-bottom: 4px; }
-    .lean { font-size: 15px; margin-bottom: 8px; }
+    .card { margin: 12px 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid #1c2633; background: #0f151d; }
+    .signal { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
     .up { color: #26a69a; } .down { color: #ef5350; } .flat { color: #8b9bb0; } .warn { color: #f5c542; }
     .meta { font-size: 13px; color: #8b9bb0; line-height: 1.8; white-space: pre-wrap; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
     .cell { background: #121a24; border: 1px solid #1c2633; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
     .cell b { display: block; color: #8b9bb0; font-weight: 400; font-size: 11px; margin-bottom: 2px; }
-    #chart { height: 440px; margin: 0 12px 16px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+    .stat { background: #121a24; border: 1px solid #1c2633; border-radius: 8px; padding: 10px; }
+    .stat b { display: block; color: #8b9bb0; font-weight: 400; font-size: 11px; margin-bottom: 3px; }
+    .stat .v { font-size: 18px; font-weight: 700; }
+    .pos { color: #26a69a; } .neg { color: #ef5350; }
+    .note { font-size: 12px; color: #8b9bb0; margin-top: 8px; line-height: 1.7; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid #1c2633; text-align: left; white-space: nowrap; }
+    th { color: #8b9bb0; font-weight: 400; font-size: 11px; }
+    td.win { color: #26a69a; } td.lose { color: #ef5350; }
+    .scroll { max-height: 320px; overflow-y: auto; }
+    #chart { height: 420px; margin: 0 12px 16px; }
     .err { color: #ef5350; }
-    .hit { margin-top: 10px; padding: 10px; border-radius: 8px; background: #121a24; border: 1px solid #1c2633; font-size: 13px; line-height: 1.8; }
   </style>
 </head>
 <body>
@@ -39,10 +48,22 @@
 
   <div class="card">
     <div id="signal" class="signal flat">加载中...</div>
-    <div id="lean" class="lean flat"></div>
     <div id="meta" class="meta"></div>
     <div id="grid" class="grid"></div>
-    <div id="hit" class="hit">历史命中率统计中...</div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:8px">自动模拟战绩（每笔持有 1 根K线）</div>
+    <div id="stats" class="stats"></div>
+    <div id="note" class="note"></div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">模拟开单明细（最近 30 笔）</div>
+    <div class="scroll"><table id="tbl">
+      <thead><tr><th>时间</th><th>方向</th><th>入场</th><th>出场</th><th>毛利</th><th>净利</th><th>结果</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
   </div>
 
   <div id="chart"></div>
@@ -51,7 +72,8 @@
   (() => {
     const $ = id => document.getElementById(id);
     const MAX = 300;
-    const state = { symbol: "BTCUSDT", iv: "1m", candles: [], chart: null, cs: null, e9s: null, e21s: null, timer: null, token: 0, sourceName: "-", streak: 0, lastTone: null };
+    const FEE_RATE = 0.001; // 单边 0.1%，双边 0.2%
+    const state = { symbol: "BTCUSDT", iv: "1m", candles: [], chart: null, cs: null, e9s: null, e21s: null, timer: null, token: 0, sourceName: "-" };
 
     const QUOTES = ["USDT","USDC","BUSD","FDUSD","TUSD","DAI","BTC","ETH","BNB"];
     function splitSym(s) {
@@ -79,7 +101,8 @@
         const interval = iv.replace("m", "");
         const r = await fetch(`https://api.bybit.com/v5/market/kline?category=spot&symbol=${sym}&interval=${interval}&limit=${MAX}`);
         if (!r.ok) throw new Error("HTTP " + r.status);
-        const list = (await r.json()).result && (await r.json()).result.list;
+        const j = await r.json();
+        const list = j.result && j.result.list;
         if (!list || !list.length) throw new Error("空数据");
         return list.map(k => C(k[0], k[1], k[2], k[3], k[4])).reverse();
       }},
@@ -120,27 +143,27 @@
     function macd(v) {
       const f = ema(v, 12), s = ema(v, 26);
       const line = v.map((_, i) => f[i] != null && s[i] != null ? f[i] - s[i] : null);
-      const sig = Array(v.length).fill(null), hist = Array(v.length).fill(null);
+      const hist = Array(v.length).fill(null);
       const first = line.findIndex(x => x != null);
       if (first >= 0) {
         const se = ema(line.slice(first), 9);
         for (let j = 0; j < se.length; j++) {
           const i = first + j;
-          if (se[j] != null && line[i] != null) { sig[i] = se[j]; hist[i] = line[i] - se[j]; }
+          if (se[j] != null && line[i] != null) hist[i] = line[i] - se[j];
         }
       }
-      return { line, sig, hist };
+      return { line, hist };
     }
     function bb(v, p = 20, m = 2) {
-      const mid = Array(v.length).fill(null), up = Array(v.length).fill(null), lo = Array(v.length).fill(null), bw = Array(v.length).fill(null);
+      const mid = Array(v.length).fill(null), bw = Array(v.length).fill(null);
       for (let i = p - 1; i < v.length; i++) {
         const sl = v.slice(i - p + 1, i + 1);
         const mean = sl.reduce((a, b) => a + b, 0) / p;
         const sd = Math.sqrt(sl.reduce((a, b) => a + (b - mean) ** 2, 0) / p);
-        mid[i] = mean; up[i] = mean + m * sd; lo[i] = mean - m * sd;
-        bw[i] = mean ? (up[i] - lo[i]) / mean : null;
+        mid[i] = mean;
+        bw[i] = mean ? (2 * m * sd) / mean : null;
       }
-      return { mid, up, lo, bw };
+      return { mid, bw };
     }
 
     function initChart() {
@@ -173,7 +196,6 @@
       state.e21s.setData(line(e21));
     }
 
-    // 预计算所有指标，供当前判断和历史回测共用
     function computeAll(cs) {
       const closes = cs.map(c => c.c);
       const e9 = ema(closes, 9), e21 = ema(closes, 21);
@@ -185,12 +207,10 @@
       return { closes, e9, e21, r7, m, b, avgBw };
     }
 
-    // 单点评分（阈值降到 2，敏感度提高）
     function scoreAt(i, ind) {
       let score = 0; const reasons = [];
       const { closes, e9, e21, r7, m, b, avgBw } = ind;
       if (e9[i] == null || e21[i] == null || m.hist[i] == null) return null;
-
       if (e9[i] > e21[i]) { score++; reasons.push("EMA9>EMA21"); } else { score--; reasons.push("EMA9<EMA21"); }
       if (m.hist[i] > 0) { score++; reasons.push("MACD柱>0"); } else { score--; reasons.push("MACD柱<0"); }
       if (r7[i] != null) {
@@ -204,29 +224,50 @@
       return { score, reasons, squeeze };
     }
 
-    // 历史命中率：过去N根已收盘K线，条件触发后，下一根实际收涨/收跌的比例
-    function backtest(cs, ind) {
-      const up = { win: 0, total: 0 };
-      const down = { win: 0, total: 0 };
+    // 逐根回放：i 根收盘出信号 → i+1 根开盘入场 → i+1 根收盘出场
+    function replay(cs, ind) {
+      const trades = [];
       const n = cs.length;
-      // 从 30 开始，到 n-2 结束（i+1 必须存在且已收盘）
       for (let i = 30; i <= n - 2; i++) {
         const r = scoreAt(i, ind);
-        if (!r) continue;
-        const nextUp = cs[i + 1].c > cs[i].c;
-        const nextDown = cs[i + 1].c < cs[i].c;
-        if (r.score >= 2) { up.total++; if (nextUp) up.win++; }
-        else if (r.score <= -2) { down.total++; if (nextDown) down.win++; }
+        if (!r || r.squeeze) continue;
+        if (r.score >= 2) {
+          const entry = cs[i + 1].o, exit = cs[i + 1].c;
+          const gross = (exit - entry) / entry;
+          const net = gross - FEE_RATE * 2;
+          trades.push({ t: cs[i + 1].t, dir: "多", entry, exit, gross, net });
+        } else if (r.score <= -2) {
+          const entry = cs[i + 1].o, exit = cs[i + 1].c;
+          const gross = (entry - exit) / entry;
+          const net = gross - FEE_RATE * 2;
+          trades.push({ t: cs[i + 1].t, dir: "空", entry, exit, gross, net });
+        }
       }
+      return trades;
+    }
+
+    function summarize(trades) {
+      let wins = 0, winsG = 0, sumNet = 0, sumGross = 0, curLose = 0, maxLose = 0;
+      for (const t of trades) {
+        if (t.net > 0) wins++;
+        if (t.gross > 0) winsG++;
+        sumNet += t.net; sumGross += t.gross;
+        if (t.net <= 0) { curLose++; if (curLose > maxLose) maxLose = curLose; } else curLose = 0;
+      }
+      const n = trades.length;
       return {
-        upPct: up.total ? (up.win / up.total * 100) : null, upTotal: up.total,
-        downPct: down.total ? (down.win / down.total * 100) : null, downTotal: down.total
+        total: n, wins, losses: n - wins,
+        winRateNet: n ? wins / n * 100 : null,
+        winRateGross: n ? winsG / n * 100 : null,
+        sumNet, sumGross,
+        avgNet: n ? sumNet / n * 100 : null,
+        maxLose
       };
     }
 
     function render() {
       const cs = state.candles;
-      const sigEl = $("signal"), leanEl = $("lean"), metaEl = $("meta"), gridEl = $("grid"), hitEl = $("hit");
+      const sigEl = $("signal"), metaEl = $("meta"), gridEl = $("grid");
       if (cs.length < 30) { sigEl.textContent = "数据不足"; sigEl.className = "signal flat"; return; }
 
       const ind = computeAll(cs);
@@ -234,30 +275,19 @@
       const r = scoreAt(i, ind);
       const price = cs[i].c;
 
-      // 防抖：连续两根同向才切换主信号
       let tone, sig;
       if (r.squeeze) { tone = "warn"; sig = "挤压观望"; }
-      else if (r.score >= 2) { tone = "up"; sig = "偏多条件"; }
-      else if (r.score <= -2) { tone = "down"; sig = "偏空条件"; }
+      else if (r.score >= 2) { tone = "up"; sig = "偏多"; }
+      else if (r.score <= -2) { tone = "down"; sig = "偏空"; }
       else { tone = "flat"; sig = "震荡观望"; }
 
-      if (tone === state.lastTone) state.streak++; else state.streak = 1;
-      const confirmed = state.streak >= 2 || tone === "flat";
-      state.lastTone = tone;
-
-      sigEl.textContent = sig + (confirmed ? "" : "（确认中）");
+      sigEl.textContent = sig;
       sigEl.className = "signal " + tone;
 
-      // 倾向输出：不是预测，是条件方向
-      let leanText;
-      if (r.squeeze) leanText = "倾向：无（挤压中，方向未释放）";
-      else if (r.score >= 2) leanText = "倾向：下一根偏涨（条件方向）";
-      else if (r.score <= -2) leanText = "倾向：下一根偏跌（条件方向）";
-      else leanText = "倾向：无（条件不足）";
-      leanEl.textContent = leanText;
-      leanEl.className = "lean " + tone;
-
-      metaEl.textContent = `${state.symbol} · ${state.iv} · 源:${state.sourceName} · 评分 ${r.score}/4 · 连续确认 ${state.streak}\n理由: ${r.reasons.join(" / ")}\n这是条件方向，不是对未来涨跌的保证`;
+      metaEl.textContent =
+        `${state.symbol} · ${state.iv} · 源:${state.sourceName} · 评分 ${r.score}/4\n` +
+        `理由: ${r.reasons.join(" / ")}\n` +
+        `下一根若按此信号：${tone === "up" ? "模拟做多" : tone === "down" ? "模拟做空" : "不开单"}`;
 
       const f = n => n == null ? "-" : n.toFixed(6);
       gridEl.innerHTML = [
@@ -270,19 +300,43 @@
         ["挤压", r.squeeze ? "是" : "否"]
       ].map(([k, v]) => `<div class="cell"><b>${k}</b>${v}</div>`).join("");
 
-      // 历史命中率
-      const bt = backtest(cs, ind);
-      const fmt = (pct, total, dir) => {
-        if (pct == null) return `${dir}：样本 0`;
-        const p = pct.toFixed(1);
-        const judge = pct > 55 ? "✅ 略高于随机" : pct < 45 ? "⚠️ 低于随机" : "≈ 随机";
-        return `${dir}：命中 ${p}% / 样本 ${total} ${judge}`;
-      };
-      hitEl.innerHTML =
-        `<b>历史同条件命中率（过去 ${cs.length} 根已收盘K线）</b><br>` +
-        `${fmt(bt.upPct, bt.upTotal, "偏多条件→下一根收涨")}<br>` +
-        `${fmt(bt.downPct, bt.downTotal, "偏空条件→下一根收跌")}<br>` +
-        `<span style="color:#8b9bb0">样本少于 20 时参考价值很低；命中率接近 50% 说明该条件在你当前周期/交易对上没有优势。</span>`;
+      // 回放战绩
+      const trades = replay(cs, ind);
+      const s = summarize(trades);
+      const pct = v => v == null ? "-" : v.toFixed(1) + "%";
+      const money = v => (v * 100).toFixed(3) + "%";
+      const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+
+      $("stats").innerHTML = [
+        ["模拟单数", String(s.total), ""],
+        ["胜 / 负（含费）", `${s.wins} / ${s.losses}`, ""],
+        ["胜率（含费）", pct(s.winRateNet), s.winRateNet >= 55 ? "pos" : s.winRateNet <= 45 ? "neg" : ""],
+        ["胜率（不含费）", pct(s.winRateGross), s.winRateGross >= 55 ? "pos" : s.winRateGross <= 45 ? "neg" : ""],
+        ["累计净收益", money(s.sumNet), cls(s.sumNet)],
+        ["累计毛收益", money(s.sumGross), cls(s.sumGross)],
+        ["平均每笔净", s.avgNet == null ? "-" : (s.avgNet >= 0 ? "+" : "") + s.avgNet.toFixed(3) + "%", cls(s.avgNet || 0)],
+        ["最大连续亏损", String(s.maxLose), s.maxLose >= 5 ? "neg" : ""]
+      ].map(([k, v, c]) => `<div class="stat"><b>${k}</b><div class="v ${c}">${v}</div></div>`).join("");
+
+      $("note").innerHTML =
+        `回放区间：最近 ${cs.length} 根K线（约 ${cs.length} 个周期）。规则：信号确认后下一根开盘入场、该根收盘出场，持有 1 根。` +
+        `手续费按双边 ${FEE_RATE * 200}% 计算。` +
+        `<br>这是对历史同一段数据的样本内回放，不代表未来表现；样本少或胜率接近 50% 时不要当真。`;
+
+      const rows = trades.slice(-30).reverse().map(t => {
+        const time = new Date(t.t * 1000).toLocaleString("zh-CN", { hour12: false });
+        const win = t.net > 0;
+        return `<tr>
+          <td>${time}</td>
+          <td>${t.dir}</td>
+          <td>${t.entry.toFixed(6)}</td>
+          <td>${t.exit.toFixed(6)}</td>
+          <td class="${t.gross > 0 ? "win" : "lose"}">${(t.gross * 100).toFixed(3)}%</td>
+          <td class="${win ? "win" : "lose"}">${(t.net * 100).toFixed(3)}%</td>
+          <td class="${win ? "win" : "lose"}">${win ? "盈" : "亏"}</td>
+        </tr>`;
+      }).join("");
+      $("tbl").querySelector("tbody").innerHTML = rows || `<tr><td colspan="7" style="color:#8b9bb0">暂无模拟单</td></tr>`;
     }
 
     async function pull() {
@@ -312,7 +366,7 @@
       pull().finally(() => { state.timer = setTimeout(loop, 3000); });
     }
 
-    function reset() { clearTimeout(state.timer); state.candles = []; state.token++; state.streak = 0; state.lastTone = null; loop(); }
+    function reset() { clearTimeout(state.timer); state.candles = []; state.token++; loop(); }
 
     document.querySelectorAll(".iv").forEach(b => b.addEventListener("click", () => {
       document.querySelectorAll(".iv").forEach(x => x.classList.remove("active"));
