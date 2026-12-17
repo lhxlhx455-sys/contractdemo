@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>事件合约 · 币安秒级原型</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #151a23;
+    --border: #252c3a;
+    --text: #e6e9ef;
+    --muted: #8b95a7;
+    --up: #0ecb81;
+    --down: #f6465d;
+    --accent: #f0b90b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app { width: 100%; max-width: 520px; }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .symbol {
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .symbol strong { font-size: 22px; letter-spacing: 0.5px; }
+  .symbol span { font-size: 12px; color: var(--muted); }
+
+  .conn {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .conn.live { color: var(--up); border-color: var(--up); }
+
+  .price-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; margin-bottom: 16px;
+  }
+  .price-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .price {
+    font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums;
+    transition: color 0.15s;
+  }
+  .price.flash-up { color: var(--up); }
+  .price.flash-down { color: var(--down); }
+  .price-sub {
+    display: flex; gap: 16px; margin-top: 8px;
+    font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+
+  .contract-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+  }
+
+  .round-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 16px;
+  }
+  .round-label { font-size: 13px; color: var(--muted); }
+  .countdown {
+    font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+
+  .ref-row {
+    display: flex; justify-content: space-between;
+    font-size: 13px; color: var(--muted); margin-bottom: 16px;
+    padding: 10px 12px; background: #0f131a; border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions { display: flex; gap: 12px; margin-bottom: 16px; }
+  .btn {
+    flex: 1; border: none; border-radius: 12px; padding: 16px 12px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s, transform 0.05s;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-up { background: rgba(14, 203, 129, 0.15); color: var(--up); border: 1px solid rgba(14,203,129,0.35); }
+  .btn-down { background: rgba(246, 70, 93, 0.15); color: var(--down); border: 1px solid rgba(246,70,93,0.35); }
+  .btn small { font-size: 11px; font-weight: 400; opacity: 0.8; }
+
+  .stake-row {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+  }
+  .stake-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .stake-row input {
+    flex: 1; background: #0f131a; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; color: var(--text);
+    font-size: 14px; outline: none; font-variant-numeric: tabular-nums;
+  }
+  .stake-row input:focus { border-color: var(--accent); }
+
+  .balance-row {
+    display: flex; justify-content: space-between;
+    font-size: 13px; color: var(--muted); margin-bottom: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .balance-row strong { color: var(--text); }
+
+  .result {
+    text-align: center; padding: 14px; border-radius: 12px;
+    font-size: 14px; font-weight: 600; margin-bottom: 16px;
+    display: none;
+  }
+  .result.show { display: block; }
+  .result.win { background: rgba(14,203,129,0.12); color: var(--up); }
+  .result.lose { background: rgba(246,70,93,0.12); color: var(--down); }
+
+  .history-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .history {
+    max-height: 180px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .history-item {
+    display: flex; justify-content: space-between;
+    font-size: 12px; padding: 8px 10px;
+    background: #0f131a; border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .history-item .win { color: var(--up); }
+  .history-item .lose { color: var(--down); }
+
+  .note {
+    margin-top: 16px; font-size: 11px; color: var(--muted);
+    line-height: 1.6; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="symbol">
+      <strong>BTCUSDT</strong>
+      <span>事件合约 · 1s 窗口</span>
+    </div>
+    <div class="conn" id="conn">连接中…</div>
+  </div>
+
+  <div class="price-card">
+    <div class="price-label">最新成交价</div>
+    <div class="price" id="price">—</div>
+    <div class="price-sub">
+      <span>1s 开盘：<b id="openPrice">—</b></span>
+      <span>本秒变化：<b id="change">—</b></span>
+    </div>
+  </div>
+
+  <div class="contract-card">
+
+    <div class="round-header">
+      <span class="round-label">当前窗口剩余</span>
+      <span class="countdown" id="countdown">1.0</span>
+    </div>
+
+    <div class="ref-row">
+      <span>参考价（本秒开盘）</span>
+      <strong id="refPrice">—</strong>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-up" id="btnUp" disabled>
+        看涨 <small>收盘 ≥ 开盘</small>
+      </button>
+      <button class="btn btn-down" id="btnDown" disabled>
+        看跌 <small>收盘 &lt; 开盘</small>
+      </button>
+    </div>
+
+    <div class="stake-row">
+      <label>投入金额</label>
+      <input type="number" id="stake" value="10" min="1" step="1" />
+      <span style="font-size:12px;color:var(--muted)">USDT</span>
+    </div>
+
+    <div class="balance-row">
+      <span>模拟余额</span>
+      <strong id="balance">1000.00 USDT</strong>
+    </div>
+
+    <div class="result" id="result"></div>
+
+    <div class="history-title">最近结果</div>
+    <div class="history" id="history"></div>
+
+  </div>
+
+  <div class="note">
+    前端模拟原型 · 不涉及真实资金、订单簿撮合与清算。<br>
+    结算规则：以每秒开盘价为参考，当前秒最后一笔成交价 ≥ 开盘价则“看涨”胜，否则“看跌”胜。
+  </div>
+
+</div>
+
+<script>
+(() => {
+  const SYMBOL = 'btcusdt';
+  const WS_URL = `wss://fstream.binance.com/market/ws/${SYMBOL}@aggTrade`;
+
+  const $ = id => document.getElementById(id);
+  const elConn = $('conn');
+  const elPrice = $('price');
+  const elOpen = $('openPrice');
+  const elChange = $('change');
+  const elCountdown = $('countdown');
+  const elRef = $('refPrice');
+  const elBalance = $('balance');
+  const elResult = $('result');
+  const elHistory = $('history');
+  const btnUp = $('btnUp');
+  const btnDown = $('btnDown');
+  const stakeInput = $('stake');
+
+  let ws = null;
+  let reconnectDelay = 1000;
+  const MAX_DELAY = 30000;
+  let lastMessageAt = 0;
+  let watchdogTimer = null;
+
+  let currentPrice = null;
+  let prevPrice = null;
+
+  let secondOpen = null;
+  let secondKey = null;
+  let position = null;
+  let balance = 1000;
+  let history = [];
+
+  function fmt(n, digits = 2) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return Number(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function setConn(text, live) {
+    elConn.textContent = text;
+    elConn.classList.toggle('live', !!live);
+  }
+
+  function updateButtons() {
+    const canTrade = currentPrice !== null && secondOpen !== null && !position;
+    btnUp.disabled = !canTrade;
+    btnDown.disabled = !canTrade;
+  }
+
+  function renderPrice() {
+    if (currentPrice === null) return;
+    elPrice.textContent = fmt(currentPrice);
+
+    if (prevPrice !== null) {
+      if (currentPrice > prevPrice) {
+        elPrice.classList.remove('flash-down');
+        elPrice.classList.add('flash-up');
+      } else if (currentPrice < prevPrice) {
+        elPrice.classList.remove('flash-up');
+        elPrice.classList.add('flash-down');
+      }
+    }
+    prevPrice = currentPrice;
+
+    if (secondOpen !== null) {
+      elOpen.textContent = fmt(secondOpen);
+      const chg = currentPrice - secondOpen;
+      elChange.textContent = (chg >= 0 ? '+' : '') + fmt(chg);
+      elChange.style.color = chg >= 0 ? 'var(--up)' : 'var(--down)';
+      elRef.textContent = fmt(secondOpen);
+    }
+  }
+
+  function alignSecondWindow() {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (secondKey !== nowSec) {
+      if (position && secondKey !== null) {
+        settlePosition(currentPrice);
+      }
+      secondKey = nowSec;
+      secondOpen = currentPrice;
+      position = null;
+      updateButtons();
+    }
+  }
+
+  function settlePosition(finalPrice) {
+    if (!position || secondOpen === null || finalPrice === null) return;
+
+    const ref = position.refPrice;
+    const side = position.side;
+    const stake = position.stake;
+
+    let win = false;
+    if (side === 'up') win = finalPrice >= ref;
+    else win = finalPrice < ref;
+
+    balance += win ? stake : -stake;
+    if (balance < 0) balance = 0;
+
+    const item = {
+      side,
+      ref,
+      final: finalPrice,
+      stake,
+      win,
+      time: new Date().toLocaleTimeString('zh-CN', { hour12: false })
+    };
+    history.unshift(item);
+    if (history.length > 20) history.pop();
+
+    renderBalance();
+    renderHistory();
+    showResult(win, stake);
+  }
+
+  function renderBalance() {
+    elBalance.textContent = fmt(balance) + ' USDT';
+  }
+
+  function showResult(win, stake) {
+    elResult.className = 'result show ' + (win ? 'win' : 'lose');
+    elResult.textContent = win
+      ? `✓ 本秒预测正确，+${fmt(stake)} USDT`
+      : `✗ 本秒预测错误，-${fmt(stake)} USDT`;
+    setTimeout(() => {
+      elResult.classList.remove('show');
+    }, 2200);
+  }
+
+  function renderHistory() {
+    elHistory.innerHTML = history.map(h => `
+      <div class="history-item">
+        <span>${h.time} · ${h.side === 'up' ? '看涨' : '看跌'} · ${fmt(h.stake)}U</span>
+        <span class="${h.win ? 'win' : 'lose'}">${h.win ? '+' : '-'}${fmt(h.stake)}</span>
+      </div>
+    `).join('') || '<div style="font-size:12px;color:var(--muted)">暂无记录</div>';
+  }
+
+  function tickCountdown() {
+    const now = Date.now();
+    const nextBoundary = (Math.floor(now / 1000) + 1) * 1000;
+    const remain = Math.max(0, (nextBoundary - now) / 1000);
+    elCountdown.textContent = remain.toFixed(1);
+    alignSecondWindow();
+    requestAnimationFrame(tickCountdown);
+  }
+
+  function placeOrder(side) {
+    if (position) return;
+    if (currentPrice === null || secondOpen === null) return;
+
+    const stake = Number(stakeInput.value);
+    if (!stake || stake <= 0) {
+      alert('请输入有效的投入金额');
+      return;
+    }
+    if (stake > balance) {
+      alert('余额不足');
+      return;
+    }
+
+    position = {
+      side,
+      stake,
+      refPrice: secondOpen,
+      secondKey
+    };
+    updateButtons();
+  }
+
+  btnUp.addEventListener('click', () => placeOrder('up'));
+  btnDown.addEventListener('click', () => placeOrder('down'));
+
+  function connect() {
+    setConn('连接中…', false);
+    try {
+      ws = new WebSocket(WS_URL);
+    } catch (e) {
+      scheduleReconnect();
+      return;
+    }
+
+    ws.onopen = () => {
+      setConn('实时 · 已连接', true);
+      reconnectDelay = 1000;
+      lastMessageAt = Date.now();
+      startWatchdog();
+    };
+
+    ws.onmessage = (event) => {
+      lastMessageAt = Date.now();
+      let msg;
+      try { msg = JSON.parse(event.data); } catch { return; }
+
+      const payload = msg.data ? msg.data : msg;
+      if (payload.e !== 'aggTrade') return;
+
+      const p = Number(payload.p);
+      if (!p || isNaN(p)) return;
+
+      currentPrice = p;
+      alignSecondWindow();
+      renderPrice();
+      updateButtons();
+    };
+
+    ws.onerror = () => {
+      setConn('连接异常', false);
+    };
+
+    ws.onclose = () => {
+      setConn('已断开', false);
+      stopWatchdog();
+      scheduleReconnect();
+    };
+  }
+
+  function scheduleReconnect() {
+    setTimeout(() => {
+      reconnectDelay = Math.min(reconnectDelay * 2, MAX_DELAY);
+      connect();
+    }, reconnectDelay);
+  }
+
+  function startWatchdog() {
+    stopWatchdog();
+    watchdogTimer = setInterval(() => {
+      if (Date.now() - lastMessageAt > 10000) {
+        try { ws && ws.close(); } catch {}
+      }
+    }, 5000);
+  }
+
+  function stopWatchdog() {
+    if (watchdogTimer) {
+      clearInterval(watchdogTimer);
+      watchdogTimer = null;
+    }
+  }
+
+  renderBalance();
+  renderHistory();
+  tickCountdown();
+  connect();
+})();
+</script>
+</body>
+  </html>
