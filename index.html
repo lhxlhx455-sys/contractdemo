@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>事件合约 · 多周期预测原型</title>
+<title>事件合约 · 多周期模拟器</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -14,6 +14,8 @@
     --up: #0ecb81;
     --down: #f6465d;
     --accent: #f0b90b;
+    --purple: #a855f7;
+    --yellow: #f0b90b;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -71,7 +73,7 @@
   }
   .pred-top {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .tf { font-size: 14px; font-weight: 700; }
   .dir {
@@ -79,20 +81,86 @@
   }
   .dir.up { color: var(--up); background: rgba(14,203,129,0.14); }
   .dir.down { color: var(--down); background: rgba(246,70,93,0.14); }
-  .dir.neutral { color: var(--accent); background: rgba(240,185,11,0.14); }
 
-  .bar-bg {
-    height: 7px; background: #1b2230; border-radius: 999px; overflow: hidden;
-    margin: 6px 0;
+  .mini-chart {
+    position: relative;
+    height: 54px;
+    background: #0a0e15;
+    border: 1px solid #1b2230;
+    border-radius: 8px;
+    margin: 8px 0;
+    overflow: hidden;
   }
-  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
-  .bar-fill.up { background: var(--up); }
-  .bar-fill.down { background: var(--down); }
+  .mini-chart .hbar {
+    position: absolute; left: 0; right: 0; height: 0;
+    border-top: 2px dashed var(--yellow);
+  }
+  .mini-chart .hbar.purple {
+    border-top: 2px solid var(--purple);
+  }
+  .mini-chart .vbar {
+    position: absolute; bottom: 0;
+    width: 22px; border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, #22e59a, #0ecb81);
+    left: 50%; transform: translateX(-50%);
+    transition: height 0.2s;
+  }
+  .chart-legend {
+    display: flex; gap: 10px; font-size: 10px; color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .legend-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 2px;
+    margin-right: 3px; vertical-align: middle;
+  }
 
   .pred-meta {
-    display: flex; justify-content: space-between;
+    display: flex; justify-content: space-between; gap: 8px;
     font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+    flex-wrap: wrap;
   }
+  .trigger-tag { color: var(--accent); }
+
+  /* 多周期模拟器 */
+  .mtf-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 8px; margin-bottom: 12px;
+  }
+  .mtf-box {
+    background: #0f131a; border: 1px solid #1e2532;
+    border-radius: 10px; padding: 10px;
+  }
+  .mtf-box .label {
+    font-size: 11px; color: var(--muted); margin-bottom: 4px;
+    display: flex; justify-content: space-between;
+  }
+  .mtf-box .bal {
+    font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .mtf-box .sub {
+    font-size: 10px; color: var(--muted); margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mtf-sub-title {
+    font-size: 11px; color: var(--muted); margin: 10px 0 6px;
+    display: flex; justify-content: space-between;
+  }
+  .mtf-list {
+    display: flex; flex-direction: column; gap: 6px;
+    max-height: 150px; overflow-y: auto;
+  }
+  .mtf-row {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px;
+    font-size: 12px; padding: 7px 9px;
+    background: #0f131a; border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mtf-row .side-up { color: var(--up); font-weight: 700; }
+  .mtf-row .side-down { color: var(--down); font-weight: 700; }
+  .mtf-row .muted { color: var(--muted); }
+  .mtf-row .win { color: var(--up); font-weight: 700; }
+  .mtf-row .lose { color: var(--down); font-weight: 700; }
 
   .round-header {
     display: flex; justify-content: space-between; align-items: center;
@@ -170,7 +238,7 @@
   <div class="header">
     <div class="symbol">
       <strong>BTCUSDT</strong>
-      <span>多周期预测 · 1s触发</span>
+      <span>量能黄紫线 · VOL=1.2</span>
     </div>
     <div class="conn" id="conn">连接中…</div>
   </div>
@@ -187,12 +255,40 @@
 
   <div class="card">
     <div class="section-title">
-      <h3>多周期预测指标</h3>
-      <span id="predTime">每秒刷新</span>
+      <h3>量能柱 / 黄线 / 紫线 预测</h3>
+      <span id="predTime">VOL参数 1.2</span>
     </div>
+
+    <div class="chart-legend">
+      <span><i class="legend-dot" style="background:#0ecb81"></i>绿柱(量能)</span>
+      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线(MA5量)</span>
+      <span><i class="legend-dot" style="background:#a855f7"></i>紫线(MA10量)</span>
+    </div>
+
     <div class="pred-list" id="predList">
       <div class="pred-item"><div class="pred-meta"><span>等待实时行情…</span></div></div>
     </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      <h3>多周期模拟器 · 每60秒信号</h3>
+      <span id="mtfNextSignal">下次信号 --s</span>
+    </div>
+
+    <div class="mtf-grid" id="mtfStats"></div>
+
+    <div class="mtf-sub-title">
+      <span>活跃信号</span>
+      <span id="mtfActiveCount">0 笔</span>
+    </div>
+    <div class="mtf-list" id="mtfActive"></div>
+
+    <div class="mtf-sub-title">
+      <span>已结算记录</span>
+      <span id="mtfHistoryCount">0 笔</span>
+    </div>
+    <div class="mtf-list" id="mtfHistory"></div>
   </div>
 
   <div class="card">
@@ -222,7 +318,7 @@
     </div>
 
     <div class="balance-row">
-      <span>模拟余额</span>
+      <span>1秒模拟余额</span>
       <strong id="balance">1000.00 USDT</strong>
     </div>
 
@@ -233,8 +329,9 @@
   </div>
 
   <div class="note">
-    多周期预测由 1分钟K线 EMA / RSI / 动量综合评分生成，仅作演示，不保证准确。<br>
-    不涉及真实资金；1秒与短线高频博弈风险极高，请勿实盘冲动操作。
+    多周期模拟器每60秒自动发出 1m/3m/5m/10m 信号并自动结算，每个周期独立1000U模拟余额，每笔10U。<br>
+    规则：价格在黄线上＝涨，黄线下＝跌；黄线下但绿柱同时超黄线紫线且量比≥1.2则按放量反转判涨。<br>
+    仅作模拟演示，不涉及真实资金。
   </div>
 
 </div>
@@ -243,7 +340,12 @@
 (() => {
   const SYMBOL = 'btcusdt';
   const WS_URL = `wss://fstream.binance.com/market/ws/${SYMBOL}@aggTrade`;
-  const KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=100';
+  const KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=200';
+
+  const VOL_PARAM = 1.2;
+  const MTF_PERIODS = [1, 3, 5, 10];
+  const MTF_STAKE = 10;
+  const MTF_INIT_BALANCE = 1000;
 
   const $ = id => document.getElementById(id);
   const elConn = $('conn');
@@ -253,6 +355,12 @@
   const elKlineStatus = $('klineStatus');
   const elPredList = $('predList');
   const elPredTime = $('predTime');
+  const elMtfNextSignal = $('mtfNextSignal');
+  const elMtfStats = $('mtfStats');
+  const elMtfActive = $('mtfActive');
+  const elMtfHistory = $('mtfHistory');
+  const elMtfActiveCount = $('mtfActiveCount');
+  const elMtfHistoryCount = $('mtfHistoryCount');
   const elCountdown = $('countdown');
   const elRef = $('refPrice');
   const elBalance = $('balance');
@@ -270,14 +378,29 @@
 
   let currentPrice = null;
   let prevPrice = null;
-  let klines = [];
-  let klineLoaded = false;
+  let baseKlines = [];
+  let lastPredRenderSec = 0;
 
+  // 1秒合约状态
   let secondOpen = null;
   let secondKey = null;
   let position = null;
   let balance = 1000;
   let history = [];
+
+  // 多周期模拟器状态
+  let lastSignalMinuteKey = null;
+  let mtfSignalSeq = 1;
+  let mtfActiveSignals = [];
+  let mtfHistorySignals = [];
+  const mtfStats = {};
+  MTF_PERIODS.forEach(p => {
+    mtfStats[p] = {
+      balance: MTF_INIT_BALANCE,
+      wins: 0,
+      losses: 0
+    };
+  });
 
   function fmt(n, digits = 2) {
     if (n === null || n === undefined || isNaN(n)) return '—';
@@ -285,6 +408,10 @@
       minimumFractionDigits: digits,
       maximumFractionDigits: digits
     });
+  }
+
+  function timeStr(ts) {
+    return new Date(ts).toLocaleTimeString('zh-CN', { hour12: false });
   }
 
   function setConn(text, live) {
@@ -322,13 +449,13 @@
     }
   }
 
-  // ---------- K线获取与实时合并 ----------
+  // ---------- K线获取与合并 ----------
   async function loadKlines() {
     try {
       const res = await fetch(KLINE_URL, { cache: 'no-store' });
       const data = await res.json();
       if (Array.isArray(data) && data.length > 20) {
-        klines = data.map(k => ({
+        baseKlines = data.map(k => ({
           t: Number(k[0]),
           open: Number(k[1]),
           high: Number(k[2]),
@@ -336,19 +463,18 @@
           close: Number(k[4]),
           vol: Number(k[5])
         }));
-        klineLoaded = true;
         elKlineStatus.textContent = '已加载';
         computeAndRenderPrediction();
       }
     } catch (e) {
-      elKlineStatus.textContent = '暂用秒级动量';
+      elKlineStatus.textContent = '加载失败';
     }
   }
 
-  function mergeTickIntoKline(price, qty) {
+  function mergeTickIntoBaseKline(price, qty) {
     const nowMin = Math.floor(Date.now() / 60000) * 60000;
-    if (!klines.length) return;
-    const last = klines[klines.length - 1];
+    if (!baseKlines.length) return;
+    const last = baseKlines[baseKlines.length - 1];
 
     if (nowMin === last.t) {
       last.close = price;
@@ -356,7 +482,7 @@
       if (price < last.low) last.low = price;
       last.vol += qty;
     } else if (nowMin > last.t) {
-      klines.push({
+      baseKlines.push({
         t: nowMin,
         open: price,
         high: price,
@@ -364,140 +490,282 @@
         close: price,
         vol: qty
       });
-      if (klines.length > 120) klines.shift();
+      if (baseKlines.length > 220) baseKlines.shift();
     }
   }
 
-  // ---------- 指标计算 ----------
-  function calcEMA(values, period) {
-    if (!values.length) return 0;
-    const k = 2 / (period + 1);
-    let ema = values[0];
-    for (let i = 1; i < values.length; i++) {
-      ema = values[i] * k + ema * (1 - k);
+  function aggregateKlines(base, minutes) {
+    const bucketMs = minutes * 60000;
+    const map = new Map();
+
+    for (const k of base) {
+      const b = Math.floor(k.t / bucketMs) * bucketMs;
+      if (!map.has(b)) {
+        map.set(b, {
+          t: b,
+          open: k.open,
+          high: k.high,
+          low: k.low,
+          close: k.close,
+          vol: k.vol
+        });
+      } else {
+        const cur = map.get(b);
+        cur.high = Math.max(cur.high, k.high);
+        cur.low = Math.min(cur.low, k.low);
+        cur.close = k.close;
+        cur.vol += k.vol;
+      }
     }
-    return ema;
+    return Array.from(map.values()).sort((a, b) => a.t - b.t);
   }
 
-  function calcRSI(closes, period = 14) {
-    if (closes.length <= period) return 50;
-    let gain = 0, loss = 0;
-    for (let i = closes.length - period; i < closes.length; i++) {
-      const diff = closes[i] - closes[i - 1];
-      if (diff >= 0) gain += diff;
-      else loss -= diff;
-    }
-    const avgGain = gain / period;
-    const avgLoss = loss / period;
-    if (avgLoss === 0) return 100;
-    const rs = avgGain / avgLoss;
-    return 100 - 100 / (1 + rs);
+  function avg(arr) {
+    if (!arr.length) return 0;
+    return arr.reduce((a, b) => a + b, 0) / arr.length;
   }
 
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-  }
+  function evaluatePeriod(minutes) {
+    const agg = aggregateKlines(baseKlines, minutes);
+    if (agg.length < 10) return null;
 
-  function getPredictionForPeriod(periodMin, closes, ema9, ema21, ema50, rsi, volRatio) {
-    const n = closes.length;
-    const price = closes[n - 1];
+    const cur = agg[agg.length - 1];
+    const last5 = agg.slice(-5);
+    const last10 = agg.slice(-10);
 
-    const lookback = Math.min(n - 1, Math.max(1, periodMin));
-    const base = closes[n - 1 - lookback] || price;
-    const ret = base ? (price - base) / base : 0;
+    const yellowPrice = avg(last5.map(k => k.close));
+    const yellowVol = avg(last5.map(k => k.vol));
+    const purpleVol = avg(last10.map(k => k.vol));
 
-    const trendShort = price ? (ema9 - ema21) / price : 0;
-    const trendMid = price ? (ema21 - ema50) / price : 0;
+    const price = currentPrice !== null ? currentPrice : cur.close;
+    const greenVol = cur.vol;
 
-    // 分数权重随时间周期调整
-    const wRet = periodMin <= 1 ? 180 : periodMin <= 3 ? 140 : 110;
-    const wTrend = periodMin <= 1 ? 420 : 360;
-    const wRsi = periodMin <= 3 ? 0.65 : 0.9;
+    const aboveYellowPrice = price >= yellowPrice;
+    const greenOverYellow = greenVol > yellowVol;
+    const greenOverPurple = greenVol > purpleVol;
+    const volRatio = yellowVol > 0 ? greenVol / yellowVol : 0;
+    const volSurge = volRatio >= VOL_PARAM;
 
-    const rsiScore = (rsi - 50) / 20;
-    let score =
-      clamp(ret * wRet, -1.6, 1.6) +
-      clamp(trendShort * wTrend, -1.6, 1.6) +
-      clamp(trendMid * 260, -1.2, 1.2) +
-      clamp(rsiScore * wRsi, -1.2, 1.2) +
-      clamp((volRatio - 1) * 0.35 * Math.sign(ret || 1), -0.8, 0.8);
+    let dir = 'down';
+    let label = '跌';
+    let trigger = '黄线下→跌';
 
-    score = clamp(score, -2.5, 2.5);
-
-    const probUp = 50 + 24 * Math.tanh(score);
-    const isUp = probUp >= 50;
-    const confidence = Math.round(isUp ? probUp : 100 - probUp);
-
-    let dir = isUp ? 'up' : 'down';
-    let label = isUp ? '看涨' : '看跌';
-    if (confidence <= 52) {
-      dir = 'neutral';
-      label = isUp ? '震荡偏多' : '震荡偏空';
+    if (aboveYellowPrice) {
+      dir = 'up';
+      label = '涨';
+      trigger = '黄线上→涨';
+    } else if (greenOverYellow && greenOverPurple && volSurge) {
+      dir = 'up';
+      label = '涨';
+      trigger = '黄线下放量超黄紫→涨';
+    } else {
+      dir = 'down';
+      label = '跌';
+      trigger = '黄线下→跌';
     }
 
-    const reason = [
-      `EMA${ema9 >= ema21 ? '多' : '空'}`,
-      `RSI ${rsi.toFixed(0)}`,
-      `${periodMin}分动量 ${(ret * 100).toFixed(2)}%`
-    ].join(' · ');
+    const maxVal = Math.max(greenVol, yellowVol, purpleVol, 1);
+    const greenH = Math.max(8, Math.round((greenVol / maxVal) * 100));
+    const yellowH = Math.round((yellowVol / maxVal) * 100);
+    const purpleH = Math.round((purpleVol / maxVal) * 100);
 
-    return { periodMin, dir, label, confidence, reason };
+    return {
+      minutes,
+      dir,
+      label,
+      trigger,
+      price,
+      yellowPrice,
+      greenVol,
+      yellowVol,
+      purpleVol,
+      volRatio,
+      greenH,
+      yellowH,
+      purpleH
+    };
   }
 
   function computeAndRenderPrediction() {
-    if (currentPrice === null) return;
-
-    // 若没有K线，退化用当前秒动量生成占位预测
-    if (!klines.length) {
+    if (currentPrice === null || baseKlines.length < 20) {
       elPredList.innerHTML = `
         <div class="pred-item">
-          <div class="pred-top">
-            <span class="tf">1m / 3m / 5m / 10m</span>
-            <span class="dir neutral">数据加载中</span>
-          </div>
-          <div class="pred-meta"><span>正在获取 1分钟 K线，收到后自动刷新</span></div>
+          <div class="pred-meta"><span>K线加载中，请稍候…</span></div>
         </div>`;
       return;
     }
 
-    const closes = klines.map(k => k.close);
-    // 用最新价更新最后一根收盘
-    closes[closes.length - 1] = currentPrice;
+    const results = MTF_PERIODS.map(evaluatePeriod).filter(Boolean);
+    if (!results.length) return;
 
-    const ema9 = calcEMA(closes, 9);
-    const ema21 = calcEMA(closes, 21);
-    const ema50 = calcEMA(closes, 50);
-    const rsi = calcRSI(closes, 14);
-
-    const lastVols = klines.slice(-3).map(k => k.vol);
-    const prevVols = klines.slice(-9, -3).map(k => k.vol);
-    const avgLast = lastVols.reduce((a, b) => a + b, 0) / Math.max(1, lastVols.length);
-    const avgPrev = prevVols.reduce((a, b) => a + b, 0) / Math.max(1, prevVols.length);
-    const volRatio = avgPrev > 0 ? avgLast / avgPrev : 1;
-
-    const periods = [1, 3, 5, 10];
-    const preds = periods.map(p =>
-      getPredictionForPeriod(p, closes, ema9, ema21, ema50, rsi, volRatio)
-    );
-
-    elPredList.innerHTML = preds.map(p => `
+    elPredList.innerHTML = results.map(r => `
       <div class="pred-item">
         <div class="pred-top">
-          <span class="tf">${p.periodMin} 分钟</span>
-          <span class="dir ${p.dir}">${p.label} ${p.confidence}%</span>
+          <span class="tf">${r.minutes} 分钟</span>
+          <span class="dir ${r.dir}">${r.label}</span>
         </div>
-        <div class="bar-bg">
-          <div class="bar-fill ${p.dir === 'down' ? 'down' : 'up'}" style="width:${p.confidence}%"></div>
+
+        <div class="mini-chart">
+          <div class="hbar" style="bottom:${r.yellowH}%"></div>
+          <div class="hbar purple" style="bottom:${r.purpleH}%"></div>
+          <div class="vbar" style="height:${r.greenH}%"></div>
         </div>
+
         <div class="pred-meta">
-          <span>${p.reason}</span>
-          <span>置信 ${p.confidence}%</span>
+          <span class="trigger-tag">${r.trigger}</span>
+          <span>绿/黄=${r.volRatio.toFixed(2)}x</span>
+        </div>
+        <div class="pred-meta" style="margin-top:4px">
+          <span>价格 ${fmt(r.price)} / 黄线 ${fmt(r.yellowPrice)}</span>
         </div>
       </div>
     `).join('');
 
-    const nowStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-    elPredTime.textContent = `更新 ${nowStr}`;
+    elPredTime.textContent = `VOL=${VOL_PARAM} · 更新 ${timeStr(Date.now())}`;
+  }
+
+  // ---------- 多周期模拟器 ----------
+  function emitMtfSignals(now) {
+    if (currentPrice === null || baseKlines.length < 20) return;
+
+    const signalTime = now;
+    MTF_PERIODS.forEach(periodMin => {
+      const res = evaluatePeriod(periodMin);
+      if (!res) return;
+
+      const expiryTime = signalTime + periodMin * 60000;
+      mtfActiveSignals.push({
+        id: mtfSignalSeq++,
+        periodMin,
+        side: res.dir,
+        label: res.label,
+        stake: MTF_STAKE,
+        entryPrice: currentPrice,
+        trigger: res.trigger,
+        signalTime,
+        expiryTime
+      });
+    });
+
+    renderMtfAll();
+  }
+
+  function settleExpiredMtfSignals(now) {
+    if (!mtfActiveSignals.length || currentPrice === null) return false;
+
+    let changed = false;
+    for (let i = mtfActiveSignals.length - 1; i >= 0; i--) {
+      const s = mtfActiveSignals[i];
+      if (now >= s.expiryTime) {
+        const exitPrice = currentPrice;
+        const win = s.side === 'up' ? exitPrice >= s.entryPrice : exitPrice < s.entryPrice;
+        const pnl = win ? s.stake : -s.stake;
+
+        const stat = mtfStats[s.periodMin];
+        stat.balance += pnl;
+        if (stat.balance < 0) stat.balance = 0;
+        if (win) stat.wins++;
+        else stat.losses++;
+
+        const settled = {
+          ...s,
+          exitPrice,
+          win,
+          pnl,
+          settleTime: now
+        };
+        mtfHistorySignals.unshift(settled);
+        if (mtfHistorySignals.length > 60) mtfHistorySignals.pop();
+
+        mtfActiveSignals.splice(i, 1);
+        changed = true;
+      }
+    }
+    if (changed) renderMtfAll();
+    return changed;
+  }
+
+  function renderMtfStats() {
+    elMtfStats.innerHTML = MTF_PERIODS.map(p => {
+      const st = mtfStats[p];
+      const activeCount = mtfActiveSignals.filter(s => s.periodMin === p).length;
+      return `
+        <div class="mtf-box">
+          <div class="label">
+            <span>${p} 分钟模拟</span>
+            <span>活跃 ${activeCount}</span>
+          </div>
+          <div class="bal">${fmt(st.balance)} U</div>
+          <div class="sub">${st.wins}胜 ${st.losses}负 · 每笔${MTF_STAKE}U</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderMtfActive(now = Date.now()) {
+    if (!mtfActiveSignals.length) {
+      elMtfActive.innerHTML = '<div class="mtf-row"><span class="muted">等待下一轮60秒信号…</span></div>';
+      elMtfActiveCount.textContent = '0 笔';
+      return;
+    }
+
+    const sorted = [...mtfActiveSignals].sort((a, b) => a.expiryTime - b.expiryTime);
+    elMtfActiveCount.textContent = `${sorted.length} 笔`;
+
+    elMtfActive.innerHTML = sorted.map(s => {
+      const remain = Math.max(0, Math.ceil((s.expiryTime - now) / 1000));
+      const cls = s.side === 'up' ? 'side-up' : 'side-down';
+      return `
+        <div class="mtf-row">
+          <span>
+            <b>${s.periodMin}m</b>
+            <span class="${cls}">${s.label}</span>
+            <span class="muted"> @ ${fmt(s.entryPrice)}</span>
+          </span>
+          <span class="muted">剩 <b id="mtf-rem-${s.id}">${remain}s</b></span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function updateMtfActiveCountdown(now) {
+    for (const s of mtfActiveSignals) {
+      const el = document.getElementById(`mtf-rem-${s.id}`);
+      if (el) {
+        const remain = Math.max(0, Math.ceil((s.expiryTime - now) / 1000));
+        el.textContent = `${remain}s`;
+      }
+    }
+  }
+
+  function renderMtfHistory() {
+    if (!mtfHistorySignals.length) {
+      elMtfHistory.innerHTML = '<div class="mtf-row"><span class="muted">暂无已结算记录</span></div>';
+      elMtfHistoryCount.textContent = '0 笔';
+      return;
+    }
+
+    elMtfHistoryCount.textContent = `${mtfHistorySignals.length} 笔`;
+    elMtfHistory.innerHTML = mtfHistorySignals.slice(0, 20).map(h => {
+      const sideCls = h.side === 'up' ? 'side-up' : 'side-down';
+      const resCls = h.win ? 'win' : 'lose';
+      return `
+        <div class="mtf-row">
+          <span>
+            <span class="muted">${timeStr(h.settleTime)}</span>
+            <b>${h.periodMin}m</b>
+            <span class="${sideCls}">${h.label}</span>
+          </span>
+          <span class="${resCls}">${h.win ? '+' : ''}${fmt(h.pnl, 0)}U</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderMtfAll() {
+    renderMtfStats();
+    renderMtfActive();
+    renderMtfHistory();
   }
 
   // ---------- 1秒窗口 ----------
@@ -511,7 +779,6 @@
       secondOpen = currentPrice;
       position = null;
       updateButtons();
-      computeAndRenderPrediction();
     }
   }
 
@@ -532,7 +799,7 @@
       final: finalPrice,
       stake,
       win,
-      time: new Date().toLocaleTimeString('zh-CN', { hour12: false })
+      time: timeStr(Date.now())
     });
     if (history.length > 20) history.pop();
 
@@ -562,15 +829,6 @@
     `).join('') || '<div style="font-size:12px;color:var(--muted)">暂无记录</div>';
   }
 
-  function tickCountdown() {
-    const now = Date.now();
-    const nextBoundary = (Math.floor(now / 1000) + 1) * 1000;
-    const remain = Math.max(0, (nextBoundary - now) / 1000);
-    elCountdown.textContent = remain.toFixed(1);
-    alignSecondWindow();
-    requestAnimationFrame(tickCountdown);
-  }
-
   function placeOrder(side) {
     if (position || currentPrice === null || secondOpen === null) return;
     const stake = Number(stakeInput.value);
@@ -588,6 +846,51 @@
 
   btnUp.addEventListener('click', () => placeOrder('up'));
   btnDown.addEventListener('click', () => placeOrder('down'));
+
+  // ---------- 每秒定时逻辑 ----------
+  let lastTickSecond = 0;
+
+  function onSecondTick(now) {
+    settleExpiredMtfSignals(now);
+    updateMtfActiveCountdown(now);
+
+    const minuteKey = Math.floor(now / 60000);
+    if (minuteKey !== lastSignalMinuteKey && currentPrice !== null && baseKlines.length >= 20) {
+      lastSignalMinuteKey = minuteKey;
+      emitMtfSignals(now);
+      computeAndRenderPrediction();
+    }
+
+    // 预测列表每秒刷新一次
+    if (Math.floor(now / 1000) !== lastPredRenderSec) {
+      lastPredRenderSec = Math.floor(now / 1000);
+      computeAndRenderPrediction();
+    }
+
+    // 下次60秒信号倒计时
+    const nextMinuteBoundary = (Math.floor(now / 60000) + 1) * 60000;
+    const remainSec = Math.max(0, Math.ceil((nextMinuteBoundary - now) / 1000));
+    elMtfNextSignal.textContent = `下次信号 ${remainSec}s`;
+  }
+
+  function tickLoop() {
+    const now = Date.now();
+
+    // 1秒倒计时（每100ms平滑刷新）
+    const nextBoundary = (Math.floor(now / 1000) + 1) * 1000;
+    const remain = Math.max(0, (nextBoundary - now) / 1000);
+    elCountdown.textContent = remain.toFixed(1);
+
+    alignSecondWindow();
+
+    const sec = Math.floor(now / 1000);
+    if (sec !== lastTickSecond) {
+      lastTickSecond = sec;
+      onSecondTick(now);
+    }
+
+    requestAnimationFrame(tickLoop);
+  }
 
   // ---------- WebSocket ----------
   function connect() {
@@ -618,10 +921,9 @@
       if (!p || isNaN(p)) return;
 
       currentPrice = p;
-      mergeTickIntoKline(p, q);
+      mergeTickIntoBaseKline(p, q);
       alignSecondWindow();
       renderPrice();
-      computeAndRenderPrediction();
       updateButtons();
     };
 
@@ -659,9 +961,10 @@
 
   renderBalance();
   renderHistory();
-  tickCountdown();
+  renderMtfAll();
+  tickLoop();
   loadKlines();
-  setInterval(loadKlines, 60000); // 每分钟同步一次K线
+  setInterval(loadKlines, 60000);
   connect();
 })();
 </script>
