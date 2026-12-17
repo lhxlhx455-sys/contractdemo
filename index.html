@@ -3,420 +3,334 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Binance K线条件面板</title>
-  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <title>K线条件面板 · 多源 · 带历史命中率</title>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", sans-serif;
-      background: #0b0f14;
-      color: #d7e0ea;
-    }
-    header {
-      padding: 14px 18px 8px;
-      border-bottom: 1px solid #1c2633;
-    }
-    h1 { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    input, button {
-      background: #121a24;
-      color: #d7e0ea;
-      border: 1px solid #2a3a4d;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 14px;
-    }
-    input { width: 130px; text-transform: uppercase; }
+    body { margin: 0; font-family: system-ui, -apple-system, "PingFang SC", sans-serif; background: #0b0f14; color: #d7e0ea; }
+    header { padding: 12px 16px; border-bottom: 1px solid #1c2633; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, button { background: #121a24; color: #d7e0ea; border: 1px solid #2a3a4d; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+    input { width: 120px; text-transform: uppercase; }
     button { cursor: pointer; }
-    button.active {
-      background: #1f6feb;
-      border-color: #1f6feb;
-      color: #fff;
-    }
-    #status {
-      margin: 12px 18px;
-      padding: 12px;
-      border: 1px solid #1c2633;
-      border-radius: 10px;
-      background: #0f151d;
-      line-height: 1.8;
-      font-size: 14px;
-      white-space: pre-wrap;
-    }
-    #chart {
-      height: 520px;
-      margin: 0 12px 12px;
-    }
-    .notes {
-      margin: 0 18px 20px;
-      color: #8b9bb0;
-      font-size: 12px;
-      line-height: 1.7;
-    }
+    button.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    .card { margin: 12px 16px; padding: 16px; border-radius: 12px; border: 1px solid #1c2633; background: #0f151d; }
+    .signal { font-size: 30px; font-weight: 700; margin-bottom: 4px; }
+    .lean { font-size: 15px; margin-bottom: 8px; }
+    .up { color: #26a69a; } .down { color: #ef5350; } .flat { color: #8b9bb0; } .warn { color: #f5c542; }
+    .meta { font-size: 13px; color: #8b9bb0; line-height: 1.8; white-space: pre-wrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+    .cell { background: #121a24; border: 1px solid #1c2633; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+    .cell b { display: block; color: #8b9bb0; font-weight: 400; font-size: 11px; margin-bottom: 2px; }
+    #chart { height: 440px; margin: 0 12px 16px; }
+    .err { color: #ef5350; }
+    .hit { margin-top: 10px; padding: 10px; border-radius: 8px; background: #121a24; border: 1px solid #1c2633; font-size: 13px; line-height: 1.8; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Binance K线条件面板 · 仅观察，不自动交易</h1>
-    <div class="controls">
-      <input id="symbol" value="BTCUSDT" aria-label="交易对" />
-      <button id="applySymbol">应用交易对</button>
-      <button class="interval-btn active" data-interval="1m">1m</button>
-      <button class="interval-btn" data-interval="3m">3m</button>
-      <button class="interval-btn" data-interval="5m">5m</button>
-      <button id="reload">重连</button>
-    </div>
+    <input id="symbol" value="BTCUSDT" />
+    <button id="apply">应用</button>
+    <button class="iv active" data-iv="1m">1m</button>
+    <button class="iv" data-iv="3m">3m</button>
+    <button class="iv" data-iv="5m">5m</button>
+    <button id="refresh">刷新</button>
   </header>
 
-  <div id="status">初始化中...</div>
-  <div id="chart"></div>
-
-  <div class="notes">
-    数据来自币安公开行情接口。该页面只计算指标并展示“条件是否满足”，
-    不构成投资建议，也不会自动下单。短周期噪声大，任何信号都可能失效。
+  <div class="card">
+    <div id="signal" class="signal flat">加载中...</div>
+    <div id="lean" class="lean flat"></div>
+    <div id="meta" class="meta"></div>
+    <div id="grid" class="grid"></div>
+    <div id="hit" class="hit">历史命中率统计中...</div>
   </div>
 
+  <div id="chart"></div>
+
   <script>
-    (() => {
-      const $ = (id) => document.getElementById(id);
-      const MAX_CANDLES = 500;
+  (() => {
+    const $ = id => document.getElementById(id);
+    const MAX = 300;
+    const state = { symbol: "BTCUSDT", iv: "1m", candles: [], chart: null, cs: null, e9s: null, e21s: null, timer: null, token: 0, sourceName: "-", streak: 0, lastTone: null };
 
-      const state = {
-        symbol: "BTCUSDT",
-        interval: "1m",
-        candles: [],
-        ws: null,
-        chart: null,
-        candleSeries: null,
-        ema9Series: null,
-        ema21Series: null,
-        reconnectTimer: null,
-        loadId: 0
+    const QUOTES = ["USDT","USDC","BUSD","FDUSD","TUSD","DAI","BTC","ETH","BNB"];
+    function splitSym(s) {
+      for (const q of QUOTES) if (s.endsWith(q) && s.length > q.length) return { base: s.slice(0, -q.length), quote: q };
+      return { base: s, quote: "USDT" };
+    }
+    const sec = t => { const n = Number(t); return n > 1e12 ? Math.floor(n / 1000) : n; };
+    const C = (t,o,h,l,c) => ({ t: sec(t), o:+o, h:+h, l:+l, c:+c });
+
+    const SOURCES = [
+      { name: "Binance", async fetch(sym, iv) {
+        const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${iv}&limit=${MAX}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return (await r.json()).map(k => C(k[0], k[1], k[2], k[3], k[4]));
+      }},
+      { name: "OKX", async fetch(sym, iv) {
+        const { base, quote } = splitSym(sym);
+        const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${base}-${quote}&bar=${iv}&limit=${MAX}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        if (!d.data || !d.data.length) throw new Error("空数据");
+        return d.data.map(k => C(k[0], k[1], k[2], k[3], k[4])).reverse();
+      }},
+      { name: "Bybit", async fetch(sym, iv) {
+        const interval = iv.replace("m", "");
+        const r = await fetch(`https://api.bybit.com/v5/market/kline?category=spot&symbol=${sym}&interval=${interval}&limit=${MAX}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const list = (await r.json()).result && (await r.json()).result.list;
+        if (!list || !list.length) throw new Error("空数据");
+        return list.map(k => C(k[0], k[1], k[2], k[3], k[4])).reverse();
+      }},
+      { name: "Gate", async fetch(sym, iv) {
+        const { base, quote } = splitSym(sym);
+        const r = await fetch(`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${base}_${quote}&interval=${iv}&limit=${MAX}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        if (!Array.isArray(d) || !d.length) throw new Error("空数据");
+        return d.map(k => C(k[0], k[5], k[3], k[4], k[2]));
+      }}
+    ];
+
+    function ema(v, p) {
+      const out = Array(v.length).fill(null);
+      if (v.length < p) return out;
+      const k = 2 / (p + 1);
+      let s = 0; for (let i = 0; i < p; i++) s += v[i];
+      out[p - 1] = s / p;
+      for (let i = p; i < v.length; i++) out[i] = v[i] * k + out[i - 1] * (1 - k);
+      return out;
+    }
+    function rsi(v, p = 7) {
+      const out = Array(v.length).fill(null);
+      if (v.length <= p) return out;
+      let g = 0, l = 0;
+      for (let i = 1; i <= p; i++) { const d = v[i] - v[i - 1]; d >= 0 ? g += d : l -= d; }
+      let ag = g / p, al = l / p;
+      out[p] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+      for (let i = p + 1; i < v.length; i++) {
+        const d = v[i] - v[i - 1];
+        ag = (ag * (p - 1) + (d > 0 ? d : 0)) / p;
+        al = (al * (p - 1) + (d < 0 ? -d : 0)) / p;
+        out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+      }
+      return out;
+    }
+    function macd(v) {
+      const f = ema(v, 12), s = ema(v, 26);
+      const line = v.map((_, i) => f[i] != null && s[i] != null ? f[i] - s[i] : null);
+      const sig = Array(v.length).fill(null), hist = Array(v.length).fill(null);
+      const first = line.findIndex(x => x != null);
+      if (first >= 0) {
+        const se = ema(line.slice(first), 9);
+        for (let j = 0; j < se.length; j++) {
+          const i = first + j;
+          if (se[j] != null && line[i] != null) { sig[i] = se[j]; hist[i] = line[i] - se[j]; }
+        }
+      }
+      return { line, sig, hist };
+    }
+    function bb(v, p = 20, m = 2) {
+      const mid = Array(v.length).fill(null), up = Array(v.length).fill(null), lo = Array(v.length).fill(null), bw = Array(v.length).fill(null);
+      for (let i = p - 1; i < v.length; i++) {
+        const sl = v.slice(i - p + 1, i + 1);
+        const mean = sl.reduce((a, b) => a + b, 0) / p;
+        const sd = Math.sqrt(sl.reduce((a, b) => a + (b - mean) ** 2, 0) / p);
+        mid[i] = mean; up[i] = mean + m * sd; lo[i] = mean - m * sd;
+        bw[i] = mean ? (up[i] - lo[i]) / mean : null;
+      }
+      return { mid, up, lo, bw };
+    }
+
+    function initChart() {
+      if (state.chart) return;
+      const el = $("chart");
+      state.chart = LightweightCharts.createChart(el, {
+        width: el.clientWidth, height: el.clientHeight,
+        layout: { background: { color: "#0b0f14" }, textColor: "#d7e0ea" },
+        grid: { vertLines: { color: "#1c2633" }, horzLines: { color: "#1c2633" } },
+        rightPriceScale: { borderColor: "#2a3a4d" },
+        timeScale: { borderColor: "#2a3a4d", timeVisible: true, secondsVisible: true }
+      });
+      state.cs = state.chart.addCandlestickSeries({
+        upColor: "#26a69a", downColor: "#ef5350",
+        borderUpColor: "#26a69a", borderDownColor: "#ef5350",
+        wickUpColor: "#26a69a", wickDownColor: "#ef5350"
+      });
+      state.e9s = state.chart.addLineSeries({ color: "#f5c542", lineWidth: 1, priceLineVisible: false });
+      state.e21s = state.chart.addLineSeries({ color: "#7aa2ff", lineWidth: 1, priceLineVisible: false });
+      new ResizeObserver(() => state.chart.applyOptions({ width: el.clientWidth, height: el.clientHeight })).observe(el);
+    }
+
+    function renderChart() {
+      const cs = state.candles;
+      state.cs.setData(cs.map(c => ({ time: c.t, open: c.o, high: c.h, low: c.l, close: c.c })));
+      const closes = cs.map(c => c.c);
+      const e9 = ema(closes, 9), e21 = ema(closes, 21);
+      const line = arr => cs.map((c, i) => ({ time: c.t, value: arr[i] })).filter(p => p.value != null);
+      state.e9s.setData(line(e9));
+      state.e21s.setData(line(e21));
+    }
+
+    // 预计算所有指标，供当前判断和历史回测共用
+    function computeAll(cs) {
+      const closes = cs.map(c => c.c);
+      const e9 = ema(closes, 9), e21 = ema(closes, 21);
+      const r7 = rsi(closes, 7);
+      const m = macd(closes);
+      const b = bb(closes, 20, 2);
+      const bws = b.bw.filter(v => v != null).slice(-20);
+      const avgBw = bws.length ? bws.reduce((a, c) => a + c, 0) / bws.length : null;
+      return { closes, e9, e21, r7, m, b, avgBw };
+    }
+
+    // 单点评分（阈值降到 2，敏感度提高）
+    function scoreAt(i, ind) {
+      let score = 0; const reasons = [];
+      const { closes, e9, e21, r7, m, b, avgBw } = ind;
+      if (e9[i] == null || e21[i] == null || m.hist[i] == null) return null;
+
+      if (e9[i] > e21[i]) { score++; reasons.push("EMA9>EMA21"); } else { score--; reasons.push("EMA9<EMA21"); }
+      if (m.hist[i] > 0) { score++; reasons.push("MACD柱>0"); } else { score--; reasons.push("MACD柱<0"); }
+      if (r7[i] != null) {
+        if (r7[i] > 55) { score++; reasons.push("RSI>55"); }
+        else if (r7[i] < 45) { score--; reasons.push("RSI<45"); }
+      }
+      if (b.mid[i] != null) {
+        if (closes[i] > b.mid[i]) { score++; reasons.push("价>中轨"); } else { score--; reasons.push("价<中轨"); }
+      }
+      const squeeze = b.bw[i] != null && avgBw && b.bw[i] < avgBw * 0.8;
+      return { score, reasons, squeeze };
+    }
+
+    // 历史命中率：过去N根已收盘K线，条件触发后，下一根实际收涨/收跌的比例
+    function backtest(cs, ind) {
+      const up = { win: 0, total: 0 };
+      const down = { win: 0, total: 0 };
+      const n = cs.length;
+      // 从 30 开始，到 n-2 结束（i+1 必须存在且已收盘）
+      for (let i = 30; i <= n - 2; i++) {
+        const r = scoreAt(i, ind);
+        if (!r) continue;
+        const nextUp = cs[i + 1].c > cs[i].c;
+        const nextDown = cs[i + 1].c < cs[i].c;
+        if (r.score >= 2) { up.total++; if (nextUp) up.win++; }
+        else if (r.score <= -2) { down.total++; if (nextDown) down.win++; }
+      }
+      return {
+        upPct: up.total ? (up.win / up.total * 100) : null, upTotal: up.total,
+        downPct: down.total ? (down.win / down.total * 100) : null, downTotal: down.total
       };
+    }
 
-      function initChart() {
-        if (state.chart) return;
-        const container = $("chart");
-        state.chart = LightweightCharts.createChart(container, {
-          width: container.clientWidth,
-          height: container.clientHeight,
-          layout: { background: { color: "#0b0f14" }, textColor: "#d7e0ea" },
-          grid: { vertLines: { color: "#1c2633" }, horzLines: { color: "#1c2633" } },
-          rightPriceScale: { borderColor: "#2a3a4d" },
-          timeScale: { borderColor: "#2a3a4d", timeVisible: true, secondsVisible: true }
-        });
+    function render() {
+      const cs = state.candles;
+      const sigEl = $("signal"), leanEl = $("lean"), metaEl = $("meta"), gridEl = $("grid"), hitEl = $("hit");
+      if (cs.length < 30) { sigEl.textContent = "数据不足"; sigEl.className = "signal flat"; return; }
 
-        state.candleSeries = state.chart.addCandlestickSeries({
-          upColor: "#26a69a",
-          downColor: "#ef5350",
-          borderUpColor: "#26a69a",
-          borderDownColor: "#ef5350",
-          wickUpColor: "#26a69a",
-          wickDownColor: "#ef5350"
-        });
+      const ind = computeAll(cs);
+      const i = cs.length - 1;
+      const r = scoreAt(i, ind);
+      const price = cs[i].c;
 
-        state.ema9Series = state.chart.addLineSeries({
-          color: "#f5c542",
-          lineWidth: 1,
-          priceLineVisible: false
-        });
+      // 防抖：连续两根同向才切换主信号
+      let tone, sig;
+      if (r.squeeze) { tone = "warn"; sig = "挤压观望"; }
+      else if (r.score >= 2) { tone = "up"; sig = "偏多条件"; }
+      else if (r.score <= -2) { tone = "down"; sig = "偏空条件"; }
+      else { tone = "flat"; sig = "震荡观望"; }
 
-        state.ema21Series = state.chart.addLineSeries({
-          color: "#7aa2ff",
-          lineWidth: 1,
-          priceLineVisible: false
-        });
+      if (tone === state.lastTone) state.streak++; else state.streak = 1;
+      const confirmed = state.streak >= 2 || tone === "flat";
+      state.lastTone = tone;
 
-        new ResizeObserver(() => {
-          state.chart.applyOptions({
-            width: container.clientWidth,
-            height: container.clientHeight
-          });
-        }).observe(container);
-      }
+      sigEl.textContent = sig + (confirmed ? "" : "（确认中）");
+      sigEl.className = "signal " + tone;
 
-      function ema(values, period) {
-        const out = Array(values.length).fill(null);
-        if (values.length < period) return out;
-        const k = 2 / (period + 1);
-        let sum = 0;
-        for (let i = 0; i < period; i++) sum += values[i];
-        out[period - 1] = sum / period;
-        for (let i = period; i < values.length; i++) {
-          out[i] = values[i] * k + out[i - 1] * (1 - k);
-        }
-        return out;
-      }
+      // 倾向输出：不是预测，是条件方向
+      let leanText;
+      if (r.squeeze) leanText = "倾向：无（挤压中，方向未释放）";
+      else if (r.score >= 2) leanText = "倾向：下一根偏涨（条件方向）";
+      else if (r.score <= -2) leanText = "倾向：下一根偏跌（条件方向）";
+      else leanText = "倾向：无（条件不足）";
+      leanEl.textContent = leanText;
+      leanEl.className = "lean " + tone;
 
-      function rsi(values, period = 7) {
-        const out = Array(values.length).fill(null);
-        if (values.length <= period) return out;
-        let gains = 0;
-        let losses = 0;
-        for (let i = 1; i <= period; i++) {
-          const diff = values[i] - values[i - 1];
-          if (diff >= 0) gains += diff;
-          else losses -= diff;
-        }
-        let avgGain = gains / period;
-        let avgLoss = losses / period;
-        out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      metaEl.textContent = `${state.symbol} · ${state.iv} · 源:${state.sourceName} · 评分 ${r.score}/4 · 连续确认 ${state.streak}\n理由: ${r.reasons.join(" / ")}\n这是条件方向，不是对未来涨跌的保证`;
 
-        for (let i = period + 1; i < values.length; i++) {
-          const diff = values[i] - values[i - 1];
-          const gain = diff > 0 ? diff : 0;
-          const loss = diff < 0 ? -diff : 0;
-          avgGain = (avgGain * (period - 1) + gain) / period;
-          avgLoss = (avgLoss * (period - 1) + loss) / period;
-          out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-        }
-        return out;
-      }
+      const f = n => n == null ? "-" : n.toFixed(6);
+      gridEl.innerHTML = [
+        ["最新价", price.toFixed(6)],
+        ["EMA9", f(ind.e9[i])],
+        ["EMA21", f(ind.e21[i])],
+        ["RSI7", ind.r7[i] != null ? ind.r7[i].toFixed(2) : "-"],
+        ["MACD柱", f(ind.m.hist[i])],
+        ["布林带宽", ind.b.bw[i] != null ? ind.b.bw[i].toFixed(6) : "-"],
+        ["挤压", r.squeeze ? "是" : "否"]
+      ].map(([k, v]) => `<div class="cell"><b>${k}</b>${v}</div>`).join("");
 
-      function macd(values, fast = 12, slow = 26, signalPeriod = 9) {
-        const fastE = ema(values, fast);
-        const slowE = ema(values, slow);
-        const line = values.map((_, i) =>
-          fastE[i] != null && slowE[i] != null ? fastE[i] - slowE[i] : null
-        );
+      // 历史命中率
+      const bt = backtest(cs, ind);
+      const fmt = (pct, total, dir) => {
+        if (pct == null) return `${dir}：样本 0`;
+        const p = pct.toFixed(1);
+        const judge = pct > 55 ? "✅ 略高于随机" : pct < 45 ? "⚠️ 低于随机" : "≈ 随机";
+        return `${dir}：命中 ${p}% / 样本 ${total} ${judge}`;
+      };
+      hitEl.innerHTML =
+        `<b>历史同条件命中率（过去 ${cs.length} 根已收盘K线）</b><br>` +
+        `${fmt(bt.upPct, bt.upTotal, "偏多条件→下一根收涨")}<br>` +
+        `${fmt(bt.downPct, bt.downTotal, "偏空条件→下一根收跌")}<br>` +
+        `<span style="color:#8b9bb0">样本少于 20 时参考价值很低；命中率接近 50% 说明该条件在你当前周期/交易对上没有优势。</span>`;
+    }
 
-        const signal = Array(values.length).fill(null);
-        const hist = Array(values.length).fill(null);
-        const first = line.findIndex((v) => v != null);
-        if (first >= 0) {
-          const compact = line.slice(first);
-          const sig = ema(compact, signalPeriod);
-          for (let j = 0; j < sig.length; j++) {
-            const i = first + j;
-            if (sig[j] != null && line[i] != null) {
-              signal[i] = sig[j];
-              hist[i] = line[i] - sig[j];
-            }
-          }
-        }
-        return { line, signal, hist };
-      }
-
-      function bollinger(values, period = 20, mult = 2) {
-        const mid = Array(values.length).fill(null);
-        const upper = Array(values.length).fill(null);
-        const lower = Array(values.length).fill(null);
-        const bandwidth = Array(values.length).fill(null);
-
-        for (let i = period - 1; i < values.length; i++) {
-          const slice = values.slice(i - period + 1, i + 1);
-          const mean = slice.reduce((a, b) => a + b, 0) / period;
-          const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period;
-          const sd = Math.sqrt(variance);
-          mid[i] = mean;
-          upper[i] = mean + mult * sd;
-          lower[i] = mean - mult * sd;
-          bandwidth[i] = mean ? (upper[i] - lower[i]) / mean : null;
-        }
-        return { mid, upper, lower, bandwidth };
-      }
-
-      function setChartData() {
-        if (!state.candleSeries) return;
-        const candles = state.candles;
-        state.candleSeries.setData(candles.map((c) => ({
-          time: c.t,
-          open: c.o,
-          high: c.h,
-          low: c.l,
-          close: c.c
-        })));
-
-        const closes = candles.map((c) => c.c);
-        const e9 = ema(closes, 9);
-        const e21 = ema(closes, 21);
-
-        const toLine = (arr) => candles
-          .map((c, i) => ({ time: c.t, value: arr[i] }))
-          .filter((p) => p.value != null);
-
-        state.ema9Series.setData(toLine(e9));
-        state.ema21Series.setData(toLine(e21));
-      }
-
-      function updateStatus() {
-        const candles = state.candles;
-        if (!candles.length) {
-          $("status").textContent = "暂无数据";
-          return;
-        }
-
-        const closes = candles.map((c) => c.c);
-        const e9 = ema(closes, 9);
-        const e21 = ema(closes, 21);
-        const r7 = rsi(closes, 7);
-        const m = macd(closes);
-        const bb = bollinger(closes, 20, 2);
-
-        const last = closes.length - 1;
-        const prev = last - 1;
-        const price = closes[last];
-        const vE9 = e9[last];
-        const vE21 = e21[last];
-        const vRsi = r7[last];
-        const vHist = m.hist[last];
-        const vBw = bb.bandwidth[last];
-
-        const recentBw = bb.bandwidth.filter((v) => v != null).slice(-20);
-        const avgBw = recentBw.length
-          ? recentBw.reduce((a, b) => a + b, 0) / recentBw.length
-          : null;
-        const squeeze = vBw != null && avgBw != null && vBw < avgBw * 0.8;
-
-        const crossUp = prev >= 0 && e9[prev] != null && e21[prev] != null &&
-          e9[prev] <= e21[prev] && vE9 > vE21;
-        const crossDown = prev >= 0 && e9[prev] != null && e21[prev] != null &&
-          e9[prev] >= e21[prev] && vE9 < vE21;
-
-        let condition = "条件不满足 / 观望";
-        if (squeeze) {
-          condition = "波动率挤压中：等待方向释放，不预设涨跌";
-        } else if (vE9 > vE21 && vHist > 0 && vRsi > 45 && vRsi < 70) {
-          condition = "多头条件满足（仅条件，不是预测）";
-        } else if (vE9 < vE21 && vHist < 0 && vRsi > 30 && vRsi < 55) {
-          condition = "空头条件满足（仅条件，不是预测）";
-        }
-
-        $("status").textContent = [
-          `交易对: ${state.symbol}    周期: ${state.interval}`,
-          `最新价: ${price}`,
-          `EMA9: ${vE9 != null ? vE9.toFixed(6) : "-"}    EMA21: ${vE21 != null ? vE21.toFixed(6) : "-"}`,
-          `RSI7: ${vRsi != null ? vRsi.toFixed(2) : "-"}`,
-          `MACD柱: ${vHist != null ? vHist.toFixed(6) : "-"}`,
-          `布林带宽: ${vBw != null ? vBw.toFixed(6) : "-"}    挤压: ${squeeze ? "是" : "否"}`,
-          `EMA交叉: ${crossUp ? "金叉" : crossDown ? "死叉" : "无"}`,
-          `状态: ${condition}`
-        ].join("\n");
-      }
-
-      function closeWS() {
-        if (state.ws) {
-          state.ws.onclose = null;
-          state.ws.onerror = null;
-          state.ws.onmessage = null;
-          try { state.ws.close(); } catch (_) {}
-          state.ws = null;
-        }
-      }
-
-      function connectWS(token) {
-        closeWS();
-        if (token !== state.loadId) return;
-
-        const stream = `${state.symbol.toLowerCase()}@kline_${state.interval}`;
-        const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${stream}`);
-        state.ws = ws;
-
-        ws.onmessage = (event) => {
-          if (token !== state.loadId) return;
-          let msg;
-          try { msg = JSON.parse(event.data); } catch (_) { return; }
-          const k = msg.k;
-          if (!k) return;
-
-          const c = {
-            t: Math.floor(k.t / 1000),
-            o: Number(k.o),
-            h: Number(k.h),
-            l: Number(k.l),
-            c: Number(k.c),
-            v: Number(k.v)
-          };
-
-          const last = state.candles[state.candles.length - 1];
-          if (last && last.t === c.t) {
-            state.candles[state.candles.length - 1] = c;
-          } else {
-            state.candles.push(c);
-            if (state.candles.length > MAX_CANDLES) state.candles.shift();
-          }
-
-          setChartData();
-          updateStatus();
-        };
-
-        ws.onerror = () => {
-          try { ws.close(); } catch (_) {}
-        };
-
-        ws.onclose = () => {
-          if (token !== state.loadId) return;
-          state.reconnectTimer = setTimeout(() => connectWS(token), 3000);
-        };
-      }
-
-      async function load() {
-        const token = ++state.loadId;
-        closeWS();
-        clearTimeout(state.reconnectTimer);
-
-        initChart();
-        state.candles = [];
-        setChartData();
-        $("status").textContent = `加载 ${state.symbol} ${state.interval} 历史K线...`;
-
-        const url = `https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(state.symbol)}&interval=${encodeURIComponent(state.interval)}&limit=${MAX_CANDLES}`;
-
+    async function pull() {
+      const token = ++state.token;
+      const sym = state.symbol, iv = state.iv;
+      let lastErr = null;
+      for (const src of SOURCES) {
         try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          if (token !== state.loadId) return;
-
-          state.candles = data.map((k) => ({
-            t: Math.floor(k[0] / 1000),
-            o: Number(k[1]),
-            h: Number(k[2]),
-            l: Number(k[3]),
-            c: Number(k[4]),
-            v: Number(k[5])
-          }));
-
-          setChartData();
-          updateStatus();
-          connectWS(token);
-        } catch (err) {
-          if (token !== state.loadId) return;
-          $("status").textContent =
-            `历史K线加载失败：${err.message}\n` +
-            `可能是网络/地区限制或币安公开接口不可达。可换网络或自建代理。`;
-        }
+          const data = await src.fetch(sym, iv);
+          if (token !== state.token) return;
+          if (!data || data.length < 30) throw new Error("数据太少");
+          state.candles = data.slice(-MAX);
+          state.sourceName = src.name;
+          renderChart();
+          render();
+          return;
+        } catch (e) { lastErr = e; }
       }
+      if (token !== state.token) return;
+      $("signal").textContent = "数据源全部失败";
+      $("signal").className = "signal err";
+      $("meta").textContent = `Binance / OKX / Bybit / Gate 均无法访问。\n最后错误: ${lastErr && lastErr.message}\n通常是网络或地区限制。`;
+    }
 
-      document.querySelectorAll(".interval-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".interval-btn").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          state.interval = btn.dataset.interval;
-          load();
-        });
-      });
+    function loop() {
+      clearTimeout(state.timer);
+      pull().finally(() => { state.timer = setTimeout(loop, 3000); });
+    }
 
-      $("applySymbol").addEventListener("click", () => {
-        const raw = $("symbol").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-        state.symbol = raw || "BTCUSDT";
-        $("symbol").value = state.symbol;
-        load();
-      });
+    function reset() { clearTimeout(state.timer); state.candles = []; state.token++; state.streak = 0; state.lastTone = null; loop(); }
 
-      $("reload").addEventListener("click", load);
+    document.querySelectorAll(".iv").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".iv").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      state.iv = b.dataset.iv;
+      reset();
+    }));
+    $("apply").addEventListener("click", () => {
+      const v = $("symbol").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      state.symbol = v || "BTCUSDT";
+      $("symbol").value = state.symbol;
+      reset();
+    });
+    $("refresh").addEventListener("click", reset);
 
-      window.addEventListener("beforeunload", closeWS);
-
-      load();
-    })();
+    initChart();
+    reset();
+  })();
   </script>
 </body>
 </html>
