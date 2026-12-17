@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>事件合约 · 多周期模拟器</title>
+<title>事件合约 · 多周期合并版</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -121,7 +121,6 @@
   }
   .trigger-tag { color: var(--accent); }
 
-  /* 多周期模拟器 */
   .mtf-grid {
     display: grid; grid-template-columns: repeat(2, 1fr);
     gap: 8px; margin-bottom: 12px;
@@ -238,7 +237,7 @@
   <div class="header">
     <div class="symbol">
       <strong>BTCUSDT</strong>
-      <span>量能黄紫线 · VOL=1.2</span>
+      <span>量能黄紫线 · 1s + 多周期</span>
     </div>
     <div class="conn" id="conn">连接中…</div>
   </div>
@@ -261,8 +260,8 @@
 
     <div class="chart-legend">
       <span><i class="legend-dot" style="background:#0ecb81"></i>绿柱(量能)</span>
-      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线(MA5量)</span>
-      <span><i class="legend-dot" style="background:#a855f7"></i>紫线(MA10量)</span>
+      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线(MA5)</span>
+      <span><i class="legend-dot" style="background:#a855f7"></i>紫线(MA10)</span>
     </div>
 
     <div class="pred-list" id="predList">
@@ -329,9 +328,9 @@
   </div>
 
   <div class="note">
-    多周期模拟器每60秒自动发出 1m/3m/5m/10m 信号并自动结算，每个周期独立1000U模拟余额，每笔10U。<br>
-    规则：价格在黄线上＝涨，黄线下＝跌；黄线下但绿柱同时超黄线紫线且量比≥1.2则按放量反转判涨。<br>
-    仅作模拟演示，不涉及真实资金。
+    规则：价格在黄线上＝涨，价格在黄线下＝跌；<br>
+    若价格在黄线下，但绿柱同时超过黄线、紫线且量比 ≥ 1.2，则按“放量反转”判涨。<br>
+    多周期每60秒自动发信号并自动结算；仅作模拟演示，不涉及真实资金。
   </div>
 
 </div>
@@ -381,25 +380,19 @@
   let baseKlines = [];
   let lastPredRenderSec = 0;
 
-  // 1秒合约状态
   let secondOpen = null;
   let secondKey = null;
   let position = null;
   let balance = 1000;
   let history = [];
 
-  // 多周期模拟器状态
   let lastSignalMinuteKey = null;
   let mtfSignalSeq = 1;
   let mtfActiveSignals = [];
   let mtfHistorySignals = [];
   const mtfStats = {};
   MTF_PERIODS.forEach(p => {
-    mtfStats[p] = {
-      balance: MTF_INIT_BALANCE,
-      wins: 0,
-      losses: 0
-    };
+    mtfStats[p] = { balance: MTF_INIT_BALANCE, wins: 0, losses: 0 };
   });
 
   function fmt(n, digits = 2) {
@@ -449,7 +442,6 @@
     }
   }
 
-  // ---------- K线获取与合并 ----------
   async function loadKlines() {
     try {
       const res = await fetch(KLINE_URL, { cache: 'no-store' });
@@ -497,17 +489,11 @@
   function aggregateKlines(base, minutes) {
     const bucketMs = minutes * 60000;
     const map = new Map();
-
     for (const k of base) {
       const b = Math.floor(k.t / bucketMs) * bucketMs;
       if (!map.has(b)) {
         map.set(b, {
-          t: b,
-          open: k.open,
-          high: k.high,
-          low: k.low,
-          close: k.close,
-          vol: k.vol
+          t: b, open: k.open, high: k.high, low: k.low, close: k.close, vol: k.vol
         });
       } else {
         const cur = map.get(b);
@@ -558,10 +544,6 @@
       dir = 'up';
       label = '涨';
       trigger = '黄线下放量超黄紫→涨';
-    } else {
-      dir = 'down';
-      label = '跌';
-      trigger = '黄线下→跌';
     }
 
     const maxVal = Math.max(greenVol, yellowVol, purpleVol, 1);
@@ -570,19 +552,9 @@
     const purpleH = Math.round((purpleVol / maxVal) * 100);
 
     return {
-      minutes,
-      dir,
-      label,
-      trigger,
-      price,
-      yellowPrice,
-      greenVol,
-      yellowVol,
-      purpleVol,
-      volRatio,
-      greenH,
-      yellowH,
-      purpleH
+      minutes, dir, label, trigger, price, yellowPrice,
+      greenVol, yellowVol, purpleVol, volRatio,
+      greenH, yellowH, purpleH
     };
   }
 
@@ -604,13 +576,11 @@
           <span class="tf">${r.minutes} 分钟</span>
           <span class="dir ${r.dir}">${r.label}</span>
         </div>
-
         <div class="mini-chart">
           <div class="hbar" style="bottom:${r.yellowH}%"></div>
           <div class="hbar purple" style="bottom:${r.purpleH}%"></div>
           <div class="vbar" style="height:${r.greenH}%"></div>
         </div>
-
         <div class="pred-meta">
           <span class="trigger-tag">${r.trigger}</span>
           <span>绿/黄=${r.volRatio.toFixed(2)}x</span>
@@ -624,16 +594,12 @@
     elPredTime.textContent = `VOL=${VOL_PARAM} · 更新 ${timeStr(Date.now())}`;
   }
 
-  // ---------- 多周期模拟器 ----------
   function emitMtfSignals(now) {
     if (currentPrice === null || baseKlines.length < 20) return;
 
-    const signalTime = now;
     MTF_PERIODS.forEach(periodMin => {
       const res = evaluatePeriod(periodMin);
       if (!res) return;
-
-      const expiryTime = signalTime + periodMin * 60000;
       mtfActiveSignals.push({
         id: mtfSignalSeq++,
         periodMin,
@@ -642,18 +608,17 @@
         stake: MTF_STAKE,
         entryPrice: currentPrice,
         trigger: res.trigger,
-        signalTime,
-        expiryTime
+        signalTime: now,
+        expiryTime: now + periodMin * 60000
       });
     });
-
     renderMtfAll();
   }
 
   function settleExpiredMtfSignals(now) {
     if (!mtfActiveSignals.length || currentPrice === null) return false;
-
     let changed = false;
+
     for (let i = mtfActiveSignals.length - 1; i >= 0; i--) {
       const s = mtfActiveSignals[i];
       if (now >= s.expiryTime) {
@@ -664,17 +629,9 @@
         const stat = mtfStats[s.periodMin];
         stat.balance += pnl;
         if (stat.balance < 0) stat.balance = 0;
-        if (win) stat.wins++;
-        else stat.losses++;
+        if (win) stat.wins++; else stat.losses++;
 
-        const settled = {
-          ...s,
-          exitPrice,
-          win,
-          pnl,
-          settleTime: now
-        };
-        mtfHistorySignals.unshift(settled);
+        mtfHistorySignals.unshift({ ...s, exitPrice, win, pnl, settleTime: now });
         if (mtfHistorySignals.length > 60) mtfHistorySignals.pop();
 
         mtfActiveSignals.splice(i, 1);
@@ -697,8 +654,7 @@
           </div>
           <div class="bal">${fmt(st.balance)} U</div>
           <div class="sub">${st.wins}胜 ${st.losses}负 · 每笔${MTF_STAKE}U</div>
-        </div>
-      `;
+        </div>`;
     }).join('');
   }
 
@@ -723,8 +679,7 @@
             <span class="muted"> @ ${fmt(s.entryPrice)}</span>
           </span>
           <span class="muted">剩 <b id="mtf-rem-${s.id}">${remain}s</b></span>
-        </div>
-      `;
+        </div>`;
     }).join('');
   }
 
@@ -757,8 +712,7 @@
             <span class="${sideCls}">${h.label}</span>
           </span>
           <span class="${resCls}">${h.win ? '+' : ''}${fmt(h.pnl, 0)}U</span>
-        </div>
-      `;
+        </div>`;
     }).join('');
   }
 
@@ -768,13 +722,10 @@
     renderMtfHistory();
   }
 
-  // ---------- 1秒窗口 ----------
   function alignSecondWindow() {
     const nowSec = Math.floor(Date.now() / 1000);
     if (secondKey !== nowSec) {
-      if (position && secondKey !== null) {
-        settlePosition(currentPrice);
-      }
+      if (position && secondKey !== null) settlePosition(currentPrice);
       secondKey = nowSec;
       secondOpen = currentPrice;
       position = null;
@@ -784,22 +735,16 @@
 
   function settlePosition(finalPrice) {
     if (!position || secondOpen === null || finalPrice === null) return;
-
     const ref = position.refPrice;
     const side = position.side;
     const stake = position.stake;
-
     const win = side === 'up' ? finalPrice >= ref : finalPrice < ref;
+
     balance += win ? stake : -stake;
     if (balance < 0) balance = 0;
 
     history.unshift({
-      side,
-      ref,
-      final: finalPrice,
-      stake,
-      win,
-      time: timeStr(Date.now())
+      side, ref, final: finalPrice, stake, win, time: timeStr(Date.now())
     });
     if (history.length > 20) history.pop();
 
@@ -825,8 +770,7 @@
       <div class="history-item">
         <span>${h.time} · ${h.side === 'up' ? '看涨' : '看跌'} · ${fmt(h.stake)}U</span>
         <span class="${h.win ? 'win' : 'lose'}">${h.win ? '+' : '-'}${fmt(h.stake)}</span>
-      </div>
-    `).join('') || '<div style="font-size:12px;color:var(--muted)">暂无记录</div>';
+      </div>`).join('') || '<div style="font-size:12px;color:var(--muted)">暂无记录</div>';
   }
 
   function placeOrder(side) {
@@ -835,19 +779,13 @@
     if (!stake || stake <= 0) return alert('请输入有效金额');
     if (stake > balance) return alert('余额不足');
 
-    position = {
-      side,
-      stake,
-      refPrice: secondOpen,
-      secondKey
-    };
+    position = { side, stake, refPrice: secondOpen, secondKey };
     updateButtons();
   }
 
   btnUp.addEventListener('click', () => placeOrder('up'));
   btnDown.addEventListener('click', () => placeOrder('down'));
 
-  // ---------- 每秒定时逻辑 ----------
   let lastTickSecond = 0;
 
   function onSecondTick(now) {
@@ -861,13 +799,11 @@
       computeAndRenderPrediction();
     }
 
-    // 预测列表每秒刷新一次
     if (Math.floor(now / 1000) !== lastPredRenderSec) {
       lastPredRenderSec = Math.floor(now / 1000);
       computeAndRenderPrediction();
     }
 
-    // 下次60秒信号倒计时
     const nextMinuteBoundary = (Math.floor(now / 60000) + 1) * 60000;
     const remainSec = Math.max(0, Math.ceil((nextMinuteBoundary - now) / 1000));
     elMtfNextSignal.textContent = `下次信号 ${remainSec}s`;
@@ -875,8 +811,6 @@
 
   function tickLoop() {
     const now = Date.now();
-
-    // 1秒倒计时（每100ms平滑刷新）
     const nextBoundary = (Math.floor(now / 1000) + 1) * 1000;
     const remain = Math.max(0, (nextBoundary - now) / 1000);
     elCountdown.textContent = remain.toFixed(1);
@@ -888,19 +822,23 @@
       lastTickSecond = sec;
       onSecondTick(now);
     }
-
     requestAnimationFrame(tickLoop);
   }
 
-  // ---------- WebSocket ----------
+  // 防后台节流：额外用定时器兜底触发每秒逻辑
+  setInterval(() => {
+    const now = Date.now();
+    const sec = Math.floor(now / 1000);
+    if (sec !== lastTickSecond) {
+      lastTickSecond = sec;
+      alignSecondWindow();
+      onSecondTick(now);
+    }
+  }, 500);
+
   function connect() {
     setConn('连接中…', false);
-    try {
-      ws = new WebSocket(WS_URL);
-    } catch (e) {
-      scheduleReconnect();
-      return;
-    }
+    try { ws = new WebSocket(WS_URL); } catch (e) { scheduleReconnect(); return; }
 
     ws.onopen = () => {
       setConn('实时 · 已连接', true);
@@ -928,7 +866,6 @@
     };
 
     ws.onerror = () => setConn('连接异常', false);
-
     ws.onclose = () => {
       setConn('已断开', false);
       stopWatchdog();
@@ -969,4 +906,4 @@
 })();
 </script>
 </body>
-  </html>
+</html>
