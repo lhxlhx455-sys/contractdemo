@@ -1,480 +1,144 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI事件合约 V2.0</title>
-
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#080e19;color:#e8f0ff;
- font-family:Arial,"Microsoft YaHei",sans-serif
-}
-header{
- padding:20px;text-align:center;
- background:#111c30;border-bottom:1px solid #263955
-}
-header h2{color:#39e0ad;margin:0}
-header p{font-size:12px;color:#8194ad}
-.container{max-width:1200px;margin:auto;padding:16px}
-.card{
- background:#111c30;border:1px solid #263955;
- border-radius:12px;padding:17px;margin-bottom:15px
-}
-.title{font-size:14px;color:#91a6c2;margin-bottom:15px}
-button{
- background:#1d2d47;color:white;
- border:1px solid #344b6c;border-radius:7px;
- padding:12px 18px;cursor:pointer;font-size:14px
-}
-button.active{background:#087e64;border-color:#35dca9}
-.flex{display:flex;gap:10px;flex-wrap:wrap}
-.flex button{flex:1}
-.price{text-align:center;font-size:34px;color:#35dca9;font-weight:bold}
-.change{text-align:center;margin-top:8px;font-size:13px}
-.grid{
- display:grid;grid-template-columns:repeat(3,1fr);gap:12px
-}
-.signal{text-align:center}
-.signal h1{font-size:30px}
-.up{color:#35dca9}
-.down{color:#ff5268}
-.neutral{color:#f4c45e}
-.stats{
- display:grid;grid-template-columns:repeat(4,1fr);gap:10px
-}
-.stat{
- background:#192941;padding:15px;border-radius:9px;text-align:center
-}
-.stat strong{display:block;font-size:24px;color:#35dca9;margin-top:8px}
-canvas{width:100%;height:220px}
-.bar{
- background:#273851;height:9px;border-radius:10px;
- overflow:hidden;margin:12px 0
-}
-.bar div{height:100%;background:#35dca9}
-table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{
- padding:12px 7px;text-align:center;
- border-bottom:1px solid #293c56
-}
-th{color:#8499b5}
-.scroll{overflow-x:auto}
-.tag{
- display:inline-block;padding:5px 10px;
- background:#1b3049;border-radius:5px
-}
-.footer{text-align:center;color:#71849e;font-size:12px;padding:20px}
-@media(max-width:650px){
- .grid{grid-template-columns:1fr}
- .stats{grid-template-columns:repeat(2,1fr)}
- .price{font-size:27px}
-}
-</style>
-</head>
-
-<body>
-
-<header>
-<h2>⚡ AI EVENT CONTRACT V2.0</h2>
-<p>智能事件合约 · 多周期趋势预测系统</p>
-</header>
-
-<div class="container">
-
-<div class="card">
-<div class="title">选择交易币种</div>
-<div class="flex" id="coins">
-<button class="active" onclick="selectCoin('BTCUSDT',this)">BTC</button>
-<button onclick="selectCoin('ETHUSDT',this)">ETH</button>
-<button onclick="selectCoin('SOLUSDT',this)">SOL</button>
-</div>
-</div>
-
-<div class="card">
-<div class="title">实时行情</div>
-<div class="price" id="price">加载中...</div>
-<div class="change" id="change">等待行情</div>
-</div>
-
-<div class="card">
-<div class="title">实时趋势 K 线</div>
-<canvas id="chart"></canvas>
-</div>
-
-<div class="card">
-<div class="title">预测周期</div>
-<div class="flex" id="periods">
-<button class="active" onclick="selectPeriod('1m',this)">1分钟</button>
-<button onclick="selectPeriod('3m',this)">3分钟</button>
-<button onclick="selectPeriod('5m',this)">5分钟</button>
-</div>
-</div>
-
-<div class="card signal">
-<div class="title">AI 综合预测信号</div>
-<h1 id="mainSignal" class="neutral">分析中...</h1>
-<div id="mainConfidence">等待数据</div>
-<div class="bar"><div id="mainBar" style="width:50%"></div></div>
-<p>距离下一轮周期结束</p>
-<h2 id="timer">00:00</h2>
-</div>
-
-<div class="grid">
-<div class="card signal">
-<div class="title">1分钟预测</div>
-<h1 id="s1">--</h1>
-<div id="c1">--</div>
-</div>
-
-<div class="card signal">
-<div class="title">3分钟预测</div>
-<h1 id="s3">--</h1>
-<div id="c3">--</div>
-</div>
-
-<div class="card signal">
-<div class="title">5分钟预测</div>
-<h1 id="s5">--</h1>
-<div id="c5">--</div>
-</div>
-</div>
-
-<div class="card">
-<div class="title">技术指标分析</div>
-<div class="stats">
-<div class="stat">RSI<strong id="rsi">--</strong></div>
-<div class="stat">MACD<strong id="macd">--</strong></div>
-<div class="stat">EMA<strong id="ema">--</strong></div>
-<div class="stat">成交量<strong id="volume">--</strong></div>
-</div>
-</div>
-
-<div class="card">
-<div class="title">真实预测统计</div>
-<div class="stats">
-<div class="stat">总预测<strong id="total">0</strong></div>
-<div class="stat">正确次数<strong id="wins">0</strong></div>
-<div class="stat">错误次数<strong id="losses">0</strong></div>
-<div class="stat">真实胜率<strong id="accuracy">--</strong></div>
-</div>
-</div>
-
-<div class="card">
-<div class="title">历史预测记录</div>
-<div class="scroll">
-<table>
-<thead>
-<tr>
-<th>时间</th>
-<th>币种</th>
-<th>周期</th>
-<th>预测</th>
-<th>实际结果</th>
-<th>验证</th>
-</tr>
-</thead>
-<tbody id="history"></tbody>
-</table>
-</div>
-</div>
-
-<div class="footer">
-AI EVENT CONTRACT V2.0<br>
-行情数据来源：Binance公开行情接口<br>
-本系统仅供行情研究与模拟预测，不构成投资建议。
-</div>
-
-</div>
-
-<script>
-
-let coin="BTCUSDT";
-let period="1m";
-let candles=[];
-let records=[];
-let lastPredictions={};
-
-const $=id=>document.getElementById(id);
-
-async function request(url){
- let r=await fetch(url);
- if(!r.ok)throw Error("行情请求失败");
- return r.json();
-}
-
-async function updatePrice(){
- try{
-  let d=await request(
-   `https://api.binance.com/api/v3/ticker/24hr?symbol=${coin}`
-  );
-  $("price").innerText=Number(d.lastPrice).toLocaleString();
-  let ch=Number(d.priceChangePercent);
-  $("change").innerText=(ch>=0?"▲ +":"▼ ")+ch.toFixed(2)+"%";
-  $("change").className="change "+(ch>=0?"up":"down");
- }catch(e){
-  $("change").innerText="行情连接失败";
- }
-}
-
-async function updateCandles(){
- try{
-  let d=await request(
-   `https://api.binance.com/api/v3/klines?symbol=${coin}&interval=1m&limit=200`
-  );
-
-  candles=d.map(x=>({
-   time:x[0],
-   open:+x[1],
-   high:+x[2],
-   low:+x[3],
-   close:+x[4],
-   volume:+x[5]
-  }));
-
-  drawChart();
-  analyze();
- }catch(e){
-  $("mainSignal").innerText="数据连接失败";
- }
-}
-
-function ema(data,n){
- let k=2/(n+1);
- let result=data[0];
- for(let x of data.slice(1)){
-  result=x*k+result*(1-k);
- }
- return result;
-}
-
-function calculateRSI(data){
- let gains=0,losses=0;
- for(let i=data.length-14;i<data.length;i++){
-  let diff=data[i]-data[i-1];
-  if(diff>0)gains+=diff;
-  else losses-=diff;
- }
- if(losses===0)return 100;
- return 100-100/(1+gains/losses);
-}
-
-function calculateMACD(data){
- let a=ema(data.slice(-50),12);
- let b=ema(data.slice(-50),26);
- return a-b;
-}
-
-function analyze(){
- if(candles.length<35)return;
-
- let closes=candles.map(x=>x.close);
- let volumes=candles.map(x=>x.volume);
-
- let rsi=calculateRSI(closes);
- let fast=ema(closes.slice(-30),8);
- let slow=ema(closes.slice(-30),21);
- let macd=calculateMACD(closes);
-
- let volume=volumes.at(-1);
- let avgVolume=volumes.slice(-20).reduce((a,b)=>a+b,0)/20;
-
- let score=0;
-
- if(rsi<35)score+=1;
- if(rsi>65)score-=1;
-
- if(fast>slow)score+=2;
- if(fast<slow)score-=2;
-
- if(macd>0)score+=1;
- if(macd<0)score-=1;
-
- if(volume>avgVolume)score+=0.5;
-
- $("rsi").innerText=rsi.toFixed(1);
- $("macd").innerText=macd.toFixed(3);
- $("ema").innerText=fast>slow?"多头":"空头";
- $("ema").className=fast>slow?"up":"down";
- $("volume").innerText=
-  (volume/avgVolume).toFixed(2)+"倍";
-
- let signals=[
-  {p:"1m",factor:1},
-  {p:"3m",factor:1.2},
-  {p:"5m",factor:1.4}
- ];
-
- signals.forEach(item=>{
-  let s=score*item.factor;
-  let direction=
-   s>=3?"强烈看涨":
-   s>=1?"看涨":
-   s<=-3?"强烈看跌":
-   s<=-1?"看跌":"观望";
-
-  let confidence=Math.min(90,50+Math.abs(s)*8);
-
-  $("s"+item.p[0]).innerText=direction;
-  $("s"+item.p[0]).className=
-   direction.includes("涨")?"up":
-   direction.includes("跌")?"down":"neutral";
-
-  $("c"+item.p[0]).innerText=
-   "指标强度："+confidence.toFixed(1);
-
-  lastPredictions[item.p]={
-   direction:direction.includes("涨")?"涨":
-    direction.includes("跌")?"跌":"观望",
-   confidence,
-   price:closes.at(-1),
-   end:Date.now()+({ "1m":60000,"3m":180000,"5m":300000}[item.p])
-  };
- });
-
- let selected=lastPredictions[period];
-
- $("mainSignal").innerText=directionText(selected.direction);
- $("mainSignal").className=
-  selected.direction==="涨"?"up":
-  selected.direction==="跌"?"down":"neutral";
-
- $("mainConfidence").innerText=
-  "指标信心指数："+selected.confidence.toFixed(1);
-
- $("mainBar").style.width=selected.confidence+"%";
-
- $("mainConfidence").dataset.price=selected.price;
-}
-
-function directionText(x){
- return x==="涨"?"看涨":
- x==="跌"?"看跌":"观望";
-}
-
-function selectCoin(c,b){
- coin=c;
- document.querySelectorAll("#coins button")
- .forEach(x=>x.classList.remove("active"));
- b.classList.add("active");
- candles=[];
- lastPredictions={};
- updatePrice();
- updateCandles();
-}
-
-function selectPeriod(p,b){
- period=p;
- document.querySelectorAll("#periods button")
- .forEach(x=>x.classList.remove("active"));
- b.classList.add("active");
- analyze();
-}
-
-function drawChart(){
- let canvas=$("chart");
- let ctx=canvas.getContext("2d");
- let w=canvas.clientWidth;
- let h=220;
- let ratio=devicePixelRatio||1;
-
- canvas.width=w*ratio;
- canvas.height=h*ratio;
- ctx.scale(ratio,ratio);
-
- let data=candles.slice(-60).map(x=>x.close);
- if(data.length<2)return;
-
- let min=Math.min(...data);
- let max=Math.max(...data);
- let range=max-min||1;
-
- ctx.beginPath();
-
- data.forEach((v,i)=>{
-  let x=i/(data.length-1)*w;
-  let y=h-10-(v-min)/range*(h-20);
-  i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
- });
-
- ctx.strokeStyle="#35dca9";
- ctx.lineWidth=2;
- ctx.stroke();
-}
-
-function verifyPredictions(){
- let now=Date.now();
-
- Object.entries(lastPredictions).forEach(([p,pred])=>{
-  if(pred.end>now)return;
-  if(pred.saved)return;
-
-  let current=candles.at(-1).close;
-  let actual=current>pred.price?"涨":
-   current<pred.price?"跌":"平";
-
-  let correct=pred.direction===actual;
-
-  records.unshift({
-   time:new Date().toLocaleTimeString(),
-   coin,period:p,
-   direction:pred.direction,
-   actual,
-   correct
-  });
-
-  pred.saved=true;
- });
-
- records=records.slice(0,100);
- renderHistory();
-}
-
-function renderHistory(){
- let valid=records.filter(x=>x.actual!=="平");
- let wins=valid.filter(x=>x.correct).length;
- let losses=valid.length-wins;
-
- $("total").innerText=valid.length;
- $("wins").innerText=wins;
- $("losses").innerText=losses;
- $("accuracy").innerText=valid.length?
-  (wins/valid.length*100).toFixed(1)+"%":"--";
-
- $("history").innerHTML=records.map(x=>`
- <tr>
- <td>${x.time}</td>
- <td>${x.coin}</td>
- <td>${x.period}</td>
- <td>${x.direction}</td>
- <td>${x.actual}</td>
- <td class="${x.correct?"up":"down"}">
- ${x.correct?"正确":"错误"}
- </td>
- </tr>
- `).join("");
-}
-
-function timer(){
- let duration=period==="1m"?60000:
- period==="3m"?180000:300000;
-
- let remain=duration-Date.now()%duration;
-
- $("timer").innerText=
- String(Math.floor(remain/60000)).padStart(2,"0")+":"+
- String(Math.floor(remain%60000/1000)).padStart(2,"0");
-}
-
-updatePrice();
-updateCandles();
-
-setInterval(updatePrice,3000);
-setInterval(updateCandles,10000);
-setInterval(timer,1000);
-setInterval(verifyPredictions,1000);
-
-</script>
-</body>
-</html>
+import time
+import numpy as np
+import pandas as pd
+import requests
+from lightgbm import LGBMClassifier
+from sklearn.model_selection import TimeSeriesSplit
+from sklearn.metrics import (accuracy_score, roc_auc_score, confusion_matrix,
+                             precision_score, recall_score, f1_score)
+
+BINANCE = "https://api.binance.com/api/v3/klines"
+FEATURES = ["rsi", "macd_hist", "ma_diff", "bb_pct", "vol_ratio", "ret_1", "ret_3", "ret_5"]
+
+# ---------- 1. 数据 ----------
+def fetch_klines(symbol, interval, total=10000):
+    rows, end_time = [], None
+    while len(rows) < total:
+        params = {"symbol": symbol, "interval": interval,
+                  "limit": min(1000, total - len(rows))}
+        if end_time:
+            params["endTime"] = end_time
+        r = requests.get(BINANCE, params=params, timeout=15)
+        r.raise_for_status()
+        batch = r.json()
+        if not batch:
+            break
+        rows = batch + rows          # 新批次更早，放前面
+        end_time = batch[0][0] - 1
+        time.sleep(0.15)
+    cols = ["open_time","open","high","low","close","volume","close_time",
+            "quote_volume","trades","taker_buy_base","taker_buy_quote","ignore"]
+    df = pd.DataFrame(rows, columns=cols)
+    for c in ["open","high","low","close","volume"]:
+        df[c] = pd.to_numeric(df[c], errors="coerce")
+    df["open_time"] = pd.to_datetime(df["open_time"], unit="ms")
+    df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
+    return df[["open_time","open","high","low","close","volume"]]
+
+# ---------- 2. 特征 ----------
+def rsi(series, length=14):
+    delta = series.diff()
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+    avg_gain = gain.ewm(alpha=1/length, adjust=False).mean()
+    avg_loss = loss.ewm(alpha=1/length, adjust=False).mean()
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+    return (100 - 100/(1+rs)).fillna(50)
+
+def build_features(df):
+    df = df.copy()
+    c = df["close"]
+    df["rsi"] = rsi(c, 14)
+    ema12 = c.ewm(span=12, adjust=False).mean()
+    ema26 = c.ewm(span=26, adjust=False).mean()
+    macd = ema12 - ema26
+    sig = macd.ewm(span=9, adjust=False).mean()
+    df["macd_hist"] = macd - sig
+    ema9 = c.ewm(span=9, adjust=False).mean()
+    ema21 = c.ewm(span=21, adjust=False).mean()
+    df["ma_diff"] = (ema9 - ema21) / c
+    sma20 = c.rolling(20).mean()
+    std20 = c.rolling(20).std().replace(0, np.nan)
+    df["bb_pct"] = (c - (sma20 - 2*std20)) / (4*std20)
+    df["vol_ratio"] = df["volume"] / df["volume"].rolling(20).mean()
+    df["ret_1"] = c.pct_change(1)
+    df["ret_3"] = c.pct_change(3)
+    df["ret_5"] = c.pct_change(5)
+    return df.dropna().reset_index(drop=True)
+
+# ---------- 3. 评估 ----------
+def evaluate_interval(symbol, interval, total=10000):
+    df = fetch_klines(symbol, interval, total)
+    feat = build_features(df)
+    feat["label"] = (feat["close"].shift(-1) > feat["close"]).astype(int)
+    feat["next_ret"] = feat["close"].shift(-1) / feat["close"] - 1
+    data = feat.dropna().reset_index(drop=True)
+
+    X, y, nret = data[FEATURES].values, data["label"].values, data["next_ret"].values
+    tscv = TimeSeriesSplit(n_splits=5)
+    oos_prob, oos_y, oos_ret = [], [], []
+
+    for tr, te in tscv.split(X):
+        tr = tr[:-1]                     # 砍掉训练集最后1行，防标签泄漏
+        model = LGBMClassifier(n_estimators=300, max_depth=5, learning_rate=0.05,
+                               subsample=0.8, colsample_bytree=0.8,
+                               random_state=42, verbose=-1)
+        model.fit(X[tr], y[tr])
+        oos_prob.extend(model.predict_proba(X[te])[:, 1])
+        oos_y.extend(y[te])
+        oos_ret.extend(nret[te])
+
+    oos_prob, oos_y, oos_ret = map(np.array, (oos_prob, oos_y, oos_ret))
+    pred = (oos_prob > 0.5).astype(int)
+
+    try:
+        auc = roc_auc_score(oos_y, oos_prob)
+    except ValueError:
+        auc = float("nan")
+
+    def strat(th, fee):
+        pos = (oos_prob > th).astype(int)
+        prev = np.roll(pos, 1); prev[0] = 0
+        return pos * oos_ret - fee * np.abs(pos - prev)
+
+    fee = 0.001                           # 单边 0.1%（现货保守值）
+    cum = lambda r: float(np.cumprod(1 + r)[-1] - 1)
+
+    return {
+        "interval": interval,
+        "n": len(oos_y),
+        "acc": accuracy_score(oos_y, pred),
+        "auc": auc,
+        "prec": precision_score(oos_y, pred, zero_division=0),
+        "rec": recall_score(oos_y, pred, zero_division=0),
+        "f1": f1_score(oos_y, pred, zero_division=0),
+        "cm": confusion_matrix(oos_y, pred),
+        "base_up": oos_y.mean(),
+        "buy_hold": cum(oos_ret),
+        "strat_no_fee": cum(strat(0.5, 0.0)),
+        "strat_fee": cum(strat(0.5, fee)),
+        "thresh": {th: cum(strat(th, fee)) for th in [0.5, 0.55, 0.6, 0.65]},
+        "fee_sens": {f: cum(strat(0.55, f)) for f in [0.0, 0.0005, 0.001, 0.002]},
+    }
+
+def print_report(r):
+    print("=" * 64)
+    print(f"时间框架 {r['interval']}  |  样本外样本数 {r['n']}  |  基准上涨率 {r['base_up']:.1%}")
+    print(f"准确率 {r['acc']:.3f}  AUC {r['auc']:.3f}  Precision {r['prec']:.3f}  "
+          f"Recall {r['rec']:.3f}  F1 {r['f1']:.3f}")
+    print(f"混淆矩阵 [[TN FP] [FN TP]]:\n{r['cm']}")
+    print(f"买入持有收益 {r['buy_hold']:+.2%}")
+    print(f"策略(阈0.5) 无费 {r['strat_no_fee']:+.2%}  |  含0.1%费 {r['strat_fee']:+.2%}")
+    print("阈值敏感性(含0.1%费): " +
+          "  ".join(f"{th}:{v:+.2%}" for th, v in r["thresh"].items()))
+    print("手续费敏感性(阈0.55): " +
+          "  ".join(f"{f*100:.2f}%:{v:+.2%}" for f, v in r["fee_sens"].items()))
+    verdict = ("信号偏弱" if r["acc"] < 0.52 else
+               "边际信号" if r["acc"] < 0.55 else "有一定信号")
+    tradeable = "可交易" if r["strat_fee"] > 0 and r["acc"] > 0.53 else "不建议实盘"
+    print(f"结论：{verdict} / {tradeable}")
+    print("=" * 64)
+
+if __name__ == "__main__":
+    for interval in ["1m", "3m", "5m"]:
+        print_report(evaluate_interval("BTCUSDT", interval, total=10000))
