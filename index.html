@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>事件合约 · 1秒颜色翻转预测版</title>
+<title>事件合约 · K线+Vol黄1紫2版</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -79,6 +79,20 @@
   }
   .flip-tag { color: var(--accent); font-weight: 700; }
 
+  /* 最近1秒K线红绿条 */
+  .sec-kline-strip {
+    display: flex; align-items: flex-end; gap: 4px;
+    height: 46px; margin-top: 10px; padding: 6px 8px;
+    background: #0a0e15; border: 1px solid #1b2230; border-radius: 8px;
+    overflow: hidden;
+  }
+  .sec-kline-bar {
+    flex: 1; min-width: 6px; max-width: 14px;
+    border-radius: 2px;
+  }
+  .sec-kline-bar.green { background: #0ecb81; }
+  .sec-kline-bar.red { background: #f6465d; }
+
   .section-title {
     display: flex; justify-content: space-between; align-items: center;
     margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
@@ -130,8 +144,9 @@
   .dir.down { color: var(--down); background: rgba(246,70,93,0.14); }
   .bal-tag { font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; }
 
+  /* K线 + Vol 组合图 */
   .mini-chart {
-    position: relative; height: 48px;
+    position: relative; height: 64px;
     background: #0a0e15; border: 1px solid #1b2230;
     border-radius: 8px; margin: 6px 0; overflow: hidden;
   }
@@ -144,11 +159,22 @@
     position: absolute; bottom: 0;
     width: 20px; border-radius: 4px 4px 0 0;
     background: linear-gradient(180deg, #22e59a, #0ecb81);
-    left: 50%; transform: translateX(-50%);
+    left: 22%; transform: translateX(-50%);
     transition: height 0.2s;
   }
   .mini-chart .vbar.red {
     background: linear-gradient(180deg, #ff7184, #f6465d);
+  }
+  .mini-chart .candle {
+    position: absolute; bottom: 12px;
+    left: 68%; transform: translateX(-50%);
+    width: 16px; border-radius: 3px;
+  }
+  .mini-chart .candle.green { background: #0ecb81; }
+  .mini-chart .candle.red { background: #f6465d; }
+  .mini-chart .candle-wick {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: 2px; background: #cbd5e1; opacity: 0.7;
   }
 
   .cycle-meta {
@@ -264,7 +290,7 @@
   <div class="header">
     <div class="symbol">
       <strong>BTCUSDT</strong>
-      <span>1秒变色信号 · 预测1/3/5/10分</span>
+      <span>K线+Vol结合 · 黄MA1 紫MA2</span>
     </div>
     <div class="conn" id="conn">连接中…</div>
   </div>
@@ -280,17 +306,18 @@
 
     <div class="sec-signal-box">
       <div class="sec-signal-top">
-        <span class="sec-title">1秒颜色信号（绿变红 / 红变绿 = 涨）</span>
+        <span class="sec-title">1秒K线+Vol信号（变色=涨）</span>
         <span class="sec-badge up" id="secBadge">等待信号</span>
       </div>
       <div class="sec-meta">
-        <span id="secColorInfo">当前颜色：— · 前1秒：—</span>
+        <span id="secColorInfo">当前K线：— · 前1秒：—</span>
         <span id="secFlipInfo" class="flip-tag">—</span>
       </div>
       <div class="sec-meta" style="margin-top:5px">
-        <span id="secVolInfo">Vol：— · MA(1)：—</span>
-        <span id="secMaInfo">MA(2)：—</span>
+        <span id="secVolInfo">Vol：— · 黄MA(1)：—</span>
+        <span id="secMaInfo">紫MA(2)：—</span>
       </div>
+      <div class="sec-kline-strip" id="secKlineStrip"></div>
     </div>
   </div>
 
@@ -304,9 +331,9 @@
     </div>
 
     <div class="chart-legend">
-      <span><i class="legend-dot" style="background:#0ecb81"></i>绿柱/红柱(1秒量)</span>
-      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线MA(1)</span>
-      <span><i class="legend-dot" style="background:#a855f7"></i>紫线MA(2)</span>
+      <span><i class="legend-dot" style="background:#0ecb81"></i>K线/量柱</span>
+      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线 MA(1)</span>
+      <span><i class="legend-dot" style="background:#a855f7"></i>紫线 MA(2)</span>
     </div>
 
     <div class="cycle-list" id="cycleList">
@@ -364,9 +391,8 @@
   </div>
 
   <div class="note">
-    1秒信号规则：1秒K线出现“绿变红”或“红变绿”均判为涨；同色延续时按黄/紫线和VOL=1.2兜底。<br>
-    多周期每60秒自动发信号并自动结算，每个周期独立1000U、每笔10U。<br>
-    仅作模拟演示，不保证准确，不涉及真实资金。
+    规则：1秒K线绿变红、红变绿均判涨；同色延续时看K线+Vol：绿K线且绿柱在黄MA(1)上判涨；绿柱同时超黄线、紫MA(2)判涨（无1.2倍限制）；否则判跌。<br>
+    多周期每60秒自动发信号并自动结算，记录保存在本地；仅作模拟演示。
   </div>
 
 </div>
@@ -376,9 +402,8 @@
   const SYMBOL = 'btcusdt';
   const WS_URL = `wss://fstream.binance.com/market/ws/${SYMBOL}@aggTrade`;
   const KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=200';
-  const STORAGE_KEY = 'contractdemo_persist_v2';
+  const STORAGE_KEY = 'contractdemo_persist_v3';
 
-  const VOL_PARAM = 1.2;
   const MTF_PERIODS = [1, 3, 5, 10];
   const MTF_STAKE = 10;
   const MTF_INIT_BALANCE = 1000;
@@ -394,6 +419,7 @@
   const elSecFlipInfo = $('secFlipInfo');
   const elSecVolInfo = $('secVolInfo');
   const elSecMaInfo = $('secMaInfo');
+  const elSecKlineStrip = $('secKlineStrip');
   const elCycleList = $('cycleList');
   const elMtfNextSignal = $('mtfNextSignal');
   const elSettledList = $('settledList');
@@ -418,7 +444,7 @@
   let currentPrice = null;
   let prevPrice = null;
   let baseKlines = [];
-  let secKlines = []; // 1秒K线数组
+  let secKlines = [];
   let lastCycleRenderSec = 0;
 
   let secondOpen = null;
@@ -451,17 +477,15 @@
     return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
 
-  // ---------- 本地持久化 ----------
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const data = JSON.parse(raw);
 
-      if (typeof data.balance === 'number' && !isNaN(data.balance)) {
-        balance = data.balance;
-      }
+      if (typeof data.balance === 'number' && !isNaN(data.balance)) balance = data.balance;
       if (Array.isArray(data.history)) history = data.history.slice(0, 100);
+
       if (data.mtfStats && typeof data.mtfStats === 'object') {
         MTF_PERIODS.forEach(p => {
           const s = data.mtfStats[p] || data.mtfStats[String(p)];
@@ -474,12 +498,14 @@
           }
         });
       }
+
       if (Array.isArray(data.activeSignals)) {
         activeSignals = data.activeSignals.filter(s => s && s.periodMin && s.expiryTime);
       }
       if (Array.isArray(data.settledSignals)) {
         settledSignals = data.settledSignals.slice(0, 100);
       }
+
       const ids = [...activeSignals, ...settledSignals].map(s => Number(s.id) || 0);
       if (ids.length) signalSeq = Math.max(...ids) + 1;
     } catch (e) {}
@@ -517,7 +543,6 @@
     saveState();
   }
 
-  // ---------- 基础渲染 ----------
   function setConn(text, live) {
     elConn.textContent = text;
     elConn.classList.toggle('live', !!live);
@@ -553,7 +578,6 @@
     }
   }
 
-  // ---------- 1分钟K线（背景聚合） ----------
   async function loadKlines() {
     try {
       const res = await fetch(KLINE_URL, { cache: 'no-store' });
@@ -593,13 +617,10 @@
     }
   }
 
-  // ---------- 1秒K线构造（核心） ----------
   function pushTradeToSecKline(price, qty, tradeTime) {
     const sec = Math.floor(tradeTime / 1000) * 1000;
     if (!secKlines.length) {
-      secKlines.push({
-        t: sec, open: price, high: price, low: price, close: price, vol: qty
-      });
+      secKlines.push({ t: sec, open: price, high: price, low: price, close: price, vol: qty });
       return;
     }
 
@@ -610,9 +631,7 @@
       if (price < last.low) last.low = price;
       last.vol += qty;
     } else if (sec > last.t) {
-      secKlines.push({
-        t: sec, open: price, high: price, low: price, close: price, vol: qty
-      });
+      secKlines.push({ t: sec, open: price, high: price, low: price, close: price, vol: qty });
       if (secKlines.length > 120) secKlines.shift();
     }
   }
@@ -626,9 +645,25 @@
     return c === 'green' ? '绿' : c === 'red' ? '红' : '—';
   }
 
-  // 评估1秒信号：绿变红 / 红变绿 = 涨；否则按黄紫线兜底
+  function avg(arr) {
+    if (!arr.length) return 0;
+    return arr.reduce((a, b) => a + b, 0) / arr.length;
+  }
+
+  // 黄线 MA(1)=前1根量；紫线 MA(2)=前2根平均量
+  function getYellowPurple(klines) {
+    const n = klines.length;
+    if (!n) return { yellow: 0, purple: 0 };
+    const prev1 = n >= 2 ? klines[n - 2].vol : klines[n - 1].vol;
+    const prev2 = n >= 3 ? klines[n - 3].vol : prev1;
+    const yellow = prev1;
+    const purple = (prev1 + prev2) / 2;
+    return { yellow, purple };
+  }
+
+  // 核心：K线红绿 + Vol黄紫 结合，无1.2倍
   function evaluate1sSignal() {
-    if (secKlines.length < 10) return null;
+    if (secKlines.length < 3) return null;
 
     const cur = secKlines[secKlines.length - 1];
     const prev = secKlines[secKlines.length - 2];
@@ -639,59 +674,70 @@
     const flipRG = prevColor === 'red' && curColor === 'green';
     const isFlip = flipGR || flipRG;
 
-    const last5 = secKlines.slice(-5);
-    const last10 = secKlines.slice(-10);
-    const yellowPrice = avg(last5.map(k => k.close));
-    const yellowVol = avg(last5.map(k => k.vol));
-    const purpleVol = avg(last10.map(k => k.vol));
-    const volRatio = yellowVol > 0 ? cur.vol / yellowVol : 0;
+    const { yellow, purple } = getYellowPurple(secKlines);
+    const volRatio = yellow > 0 ? cur.vol / yellow : 0;
 
-    const aboveYellowPrice = cur.close >= yellowPrice;
-    const greenOverYellow = cur.vol > yellowVol;
-    const greenOverPurple = cur.vol > purpleVol;
-    const volSurge = volRatio >= VOL_PARAM;
+    const isGreenKline = curColor === 'green';
+    const isRedKline = curColor === 'red';
+
+    const greenAboveYellow = isGreenKline && cur.vol >= yellow;
+    const greenBreakBoth = isGreenKline && cur.vol > yellow && cur.vol > purple;
 
     let dir = 'down';
     let label = '跌';
-    let trigger = '同色延续·黄线下→跌';
+    let trigger = '红K线·黄线下→跌';
 
     if (isFlip) {
       dir = 'up';
       label = '涨';
       trigger = flipGR ? '绿变红→涨' : '红变绿→涨';
-    } else if (aboveYellowPrice) {
+    } else if (greenAboveYellow) {
       dir = 'up';
       label = '涨';
-      trigger = '同色延续·黄线上→涨';
-    } else if (greenOverYellow && greenOverPurple && volSurge) {
+      trigger = '绿K线·绿柱黄线上→涨';
+    } else if (greenBreakBoth) {
       dir = 'up';
       label = '涨';
-      trigger = '同色延续·放量超黄紫→涨';
+      trigger = '绿柱超黄紫→涨';
+    } else if (isGreenKline && cur.vol < yellow) {
+      dir = 'down';
+      label = '跌';
+      trigger = '绿K线·绿柱黄线下→跌';
+    } else if (isRedKline) {
+      dir = 'down';
+      label = '跌';
+      trigger = '红K线→跌';
     }
-
-    // 成交量MA(1)/MA(2) 对应截图中的 MA(1) / MA(2)
-    const ma1Vol = cur.vol;
-    const ma2Vol = secKlines.length >= 2
-      ? (secKlines[secKlines.length - 1].vol + secKlines[secKlines.length - 2].vol) / 2
-      : cur.vol;
 
     return {
       cur, prev, curColor, prevColor,
       isFlip, flipGR, flipRG,
       dir, label, trigger,
-      volRatio, ma1Vol, ma2Vol
+      yellow, purple, volRatio
     };
+  }
+
+  function renderSecKlineStrip() {
+    const recent = secKlines.slice(-24);
+    elSecKlineStrip.innerHTML = recent.map(k => {
+      const c = secColor(k);
+      const h = Math.max(8, Math.min(100, Math.round((k.vol / 8) * 100 + 12)));
+      const cls = c === 'green' ? 'green' : 'red';
+      return `<div class="sec-kline-bar ${cls}" style="height:${h}%"></div>`;
+    }).join('');
   }
 
   function renderSecSignal() {
     const sig = evaluate1sSignal();
+    renderSecKlineStrip();
+
     if (!sig) {
       elSecBadge.textContent = '等待1秒K线…';
       elSecBadge.className = 'sec-badge up';
-      elSecColorInfo.textContent = '当前颜色：— · 前1秒：—';
+      elSecColorInfo.textContent = '当前K线：— · 前1秒：—';
       elSecFlipInfo.textContent = '—';
-      elSecVolInfo.textContent = 'Vol：— · MA(1)：—';
-      elSecMaInfo.textContent = 'MA(2)：—';
+      elSecVolInfo.textContent = 'Vol：— · 黄MA(1)：—';
+      elSecMaInfo.textContent = '紫MA(2)：—';
       return;
     }
 
@@ -699,18 +745,16 @@
     elSecBadge.className = 'sec-badge ' + sig.dir;
 
     elSecColorInfo.textContent =
-      `当前颜色：${secColorCn(sig.curColor)} · 前1秒：${secColorCn(sig.prevColor)}`;
+      `当前K线：${secColorCn(sig.curColor)} · 前1秒：${secColorCn(sig.prevColor)}`;
 
-    if (sig.flipGR) elSecFlipInfo.textContent = '信号：绿变红 → 涨';
-    else if (sig.flipRG) elSecFlipInfo.textContent = '信号：红变绿 → 涨';
-    else elSecFlipInfo.textContent = '同色延续（按黄紫线）';
+    if (sig.flipGR) elSecFlipInfo.textContent = '绿变红 → 涨';
+    else if (sig.flipRG) elSecFlipInfo.textContent = '红变绿 → 涨';
+    else elSecFlipInfo.textContent = '同色延续（K线+Vol）';
 
-    elSecVolInfo.textContent =
-      `Vol：${fmt(sig.cur.vol)} · MA(1)：${fmt(sig.ma1Vol)}`;
-    elSecMaInfo.textContent = `MA(2)：${fmt(sig.ma2Vol)}`;
+    elSecVolInfo.textContent = `Vol：${fmt(sig.cur.vol)} · 黄MA(1)：${fmt(sig.yellow)}`;
+    elSecMaInfo.textContent = `紫MA(2)：${fmt(sig.purple)}`;
   }
 
-  // ---------- 辅助 ----------
   function aggregateKlines(base, minutes) {
     const bucketMs = minutes * 60000;
     const map = new Map();
@@ -729,38 +773,33 @@
     return Array.from(map.values()).sort((a, b) => a.t - b.t);
   }
 
-  function avg(arr) {
-    if (!arr.length) return 0;
-    return arr.reduce((a, b) => a + b, 0) / arr.length;
-  }
-
   function evaluatePeriod(minutes) {
-    // 核心方向来自1秒信号
     const sig = evaluate1sSignal();
     if (!sig) return null;
 
-    // 黄/紫线数据：优先用对应周期聚合，不足时用1秒数据
     let greenVol = sig.cur.vol;
-    let yellowVol = avg(secKlines.slice(-5).map(k => k.vol));
-    let purpleVol = avg(secKlines.slice(-10).map(k => k.vol));
-    let yellowPrice = avg(secKlines.slice(-5).map(k => k.close));
+    let yellow = sig.yellow;
+    let purple = sig.purple;
+    let klineColor = sig.curColor;
 
     const agg = aggregateKlines(baseKlines, minutes);
-    if (agg.length >= 10) {
+    if (agg.length >= 3) {
       const cur = agg[agg.length - 1];
-      const last5 = agg.slice(-5);
-      const last10 = agg.slice(-10);
-      yellowPrice = avg(last5.map(k => k.close));
-      yellowVol = avg(last5.map(k => k.vol));
-      purpleVol = avg(last10.map(k => k.vol));
+      const yp = getYellowPurple(agg);
       greenVol = cur.vol;
+      yellow = yp.yellow;
+      purple = yp.purple;
+      klineColor = secColor(cur);
     }
 
-    const volRatio = yellowVol > 0 ? greenVol / yellowVol : sig.volRatio;
-    const maxVal = Math.max(greenVol, yellowVol, purpleVol, 1);
+    const volRatio = yellow > 0 ? greenVol / yellow : sig.volRatio;
+    const maxVal = Math.max(greenVol, yellow, purple, 1);
     const greenH = Math.max(8, Math.round((greenVol / maxVal) * 100));
-    const yellowH = Math.round((yellowVol / maxVal) * 100);
-    const purpleH = Math.round((purpleVol / maxVal) * 100);
+    const yellowH = Math.round((yellow / maxVal) * 100);
+    const purpleH = Math.round((purple / maxVal) * 100);
+
+    // K线高度示意
+    const candleH = Math.max(16, Math.min(42, Math.round(18 + Math.abs(sig.cur.close - sig.cur.open) / Math.max(1, sig.cur.close) * 5000)));
 
     return {
       minutes,
@@ -768,15 +807,16 @@
       label: sig.label,
       trigger: sig.trigger,
       price: currentPrice !== null ? currentPrice : sig.cur.close,
-      yellowPrice,
-      volRatio,
+      yellow, purple, volRatio,
       greenH, yellowH, purpleH,
-      isRedBar: sig.curColor === 'red'
+      klineColor,
+      candleH,
+      isRedBar: klineColor === 'red'
     };
   }
 
   function renderCycleCards() {
-    if (currentPrice === null || secKlines.length < 10) {
+    if (currentPrice === null || secKlines.length < 3) {
       elCycleList.innerHTML = `<div class="cycle-card"><div class="cycle-meta"><span>1秒K线生成中…</span></div></div>`;
       return;
     }
@@ -803,6 +843,8 @@
         `;
       }
 
+      const kCls = ev.klineColor === 'green' ? 'green' : 'red';
+
       return `
         <div class="cycle-card">
           <div class="cycle-top">
@@ -817,14 +859,16 @@
             <div class="hbar" style="bottom:${ev.yellowH}%"></div>
             <div class="hbar purple" style="bottom:${ev.purpleH}%"></div>
             <div class="vbar ${ev.isRedBar ? 'red' : ''}" style="height:${ev.greenH}%"></div>
+            <div class="candle-wick" style="height:${ev.candleH + 14}px; bottom:8px;"></div>
+            <div class="candle ${kCls}" style="height:${ev.candleH}px;"></div>
           </div>
 
           <div class="cycle-meta">
             <span class="trigger-tag">${ev.trigger}</span>
-            <span>绿/黄=${ev.volRatio.toFixed(2)}x</span>
+            <span>量/黄=${ev.volRatio.toFixed(2)}x</span>
           </div>
           <div class="cycle-meta" style="margin-top:4px">
-            <span>价 ${fmt(ev.price)} / 黄线 ${fmt(ev.yellowPrice)}</span>
+            <span>黄MA1 ${fmt(ev.yellow)} / 紫MA2 ${fmt(ev.purple)}</span>
             <span>${st.wins}胜 ${st.losses}负</span>
           </div>
 
@@ -836,7 +880,6 @@
     }).join('');
   }
 
-  // ---------- 多周期信号与结算 ----------
   function emitSignals(now, manual = false) {
     const sig = evaluate1sSignal();
     if (currentPrice === null || !sig) {
@@ -917,7 +960,6 @@
     }).join('');
   }
 
-  // ---------- 1秒合约 ----------
   function alignSecondWindow() {
     const nowSec = Math.floor(Date.now() / 1000);
     if (secondKey !== nowSec) {
@@ -940,9 +982,7 @@
     balance += win ? stake : -stake;
     if (balance < 0) balance = 0;
 
-    history.unshift({
-      side, ref, final: finalPrice, stake, win, ts: now, time: timeStr(now)
-    });
+    history.unshift({ side, ref, final: finalPrice, stake, win, ts: now, time: timeStr(now) });
     if (history.length > 100) history.pop();
 
     renderBalance();
@@ -989,7 +1029,6 @@
   btnEmitNow.addEventListener('click', () => emitSignals(Date.now(), true));
   btnReset.addEventListener('click', resetState);
 
-  // ---------- 定时与循环 ----------
   let lastTickSec = 0;
 
   function onSecondTick(now) {
@@ -997,7 +1036,7 @@
     renderSecSignal();
 
     const minuteKey = Math.floor(now / 60000);
-    if (minuteKey !== lastSignalMinuteKey && currentPrice !== null && secKlines.length >= 10) {
+    if (minuteKey !== lastSignalMinuteKey && currentPrice !== null && secKlines.length >= 3) {
       lastSignalMinuteKey = minuteKey;
       emitSignals(now);
     }
@@ -1046,7 +1085,6 @@
   });
   setInterval(saveState, 10000);
 
-  // ---------- WebSocket ----------
   function connect() {
     setConn('连接中…', false);
     try { ws = new WebSocket(WS_URL); } catch (e) { scheduleReconnect(); return; }
@@ -1109,7 +1147,6 @@
     }
   }
 
-  // ---------- 启动 ----------
   loadState();
   renderBalance();
   renderHistory();
