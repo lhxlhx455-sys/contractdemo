@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>事件合约 · 多周期合并版</title>
+<title>事件合约 · 多周期持久版</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -25,71 +25,99 @@
     min-height: 100vh;
     display: flex;
     justify-content: center;
-    padding: 20px 14px 40px;
+    padding: 18px 12px 40px;
   }
   .app { width: 100%; max-width: 540px; }
 
   .header {
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 14px;
+    margin-bottom: 12px; gap: 8px;
   }
-  .symbol { display: flex; align-items: baseline; gap: 8px; }
+  .symbol { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .symbol strong { font-size: 21px; }
   .symbol span { font-size: 12px; color: var(--muted); }
   .conn {
     font-size: 12px; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid var(--border); color: var(--muted);
+    border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
   }
   .conn.live { color: var(--up); border-color: var(--up); }
 
   .card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 18px; margin-bottom: 14px;
+    border-radius: 16px; padding: 16px; margin-bottom: 12px;
   }
 
-  .price-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .price-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .price {
-    font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums;
+    font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums;
     transition: color 0.15s;
   }
   .price.flash-up { color: var(--up); }
   .price.flash-down { color: var(--down); }
   .price-sub {
-    display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px;
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px;
     font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
   }
 
   .section-title {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 10px;
+    margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
   }
   .section-title h3 { font-size: 15px; }
-  .section-title span { font-size: 11px; color: var(--muted); }
+  .title-right {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 11px; color: var(--muted);
+  }
+  .mini-btn {
+    border: 1px solid var(--accent);
+    background: rgba(240,185,11,0.12);
+    color: var(--accent);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .mini-btn.danger {
+    border-color: var(--down);
+    background: rgba(246,70,93,0.12);
+    color: var(--down);
+  }
 
-  .pred-list { display: flex; flex-direction: column; gap: 10px; }
-  .pred-item {
+  .chart-legend {
+    display: flex; gap: 10px; font-size: 10px; color: var(--muted);
+    margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .legend-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 2px;
+    margin-right: 3px; vertical-align: middle;
+  }
+
+  .cycle-list { display: flex; flex-direction: column; gap: 10px; }
+  .cycle-card {
     background: #0f131a; border: 1px solid #1e2532;
     border-radius: 12px; padding: 12px;
   }
-  .pred-top {
+  .cycle-top {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 8px;
+    margin-bottom: 6px; gap: 8px;
   }
-  .tf { font-size: 14px; font-weight: 700; }
+  .cycle-name { font-size: 14px; font-weight: 700; }
+  .cycle-right {
+    display: flex; align-items: center; gap: 8px;
+  }
   .dir {
-    font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
   }
   .dir.up { color: var(--up); background: rgba(14,203,129,0.14); }
   .dir.down { color: var(--down); background: rgba(246,70,93,0.14); }
+  .bal-tag {
+    font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums;
+  }
 
   .mini-chart {
-    position: relative;
-    height: 54px;
-    background: #0a0e15;
-    border: 1px solid #1b2230;
-    border-radius: 8px;
-    margin: 8px 0;
-    overflow: hidden;
+    position: relative; height: 48px;
+    background: #0a0e15; border: 1px solid #1b2230;
+    border-radius: 8px; margin: 6px 0; overflow: hidden;
   }
   .mini-chart .hbar {
     position: absolute; left: 0; right: 0; height: 0;
@@ -100,70 +128,48 @@
   }
   .mini-chart .vbar {
     position: absolute; bottom: 0;
-    width: 22px; border-radius: 4px 4px 0 0;
+    width: 20px; border-radius: 4px 4px 0 0;
     background: linear-gradient(180deg, #22e59a, #0ecb81);
     left: 50%; transform: translateX(-50%);
     transition: height 0.2s;
   }
-  .chart-legend {
-    display: flex; gap: 10px; font-size: 10px; color: var(--muted);
-    margin-bottom: 6px;
-  }
-  .legend-dot {
-    display: inline-block; width: 8px; height: 8px; border-radius: 2px;
-    margin-right: 3px; vertical-align: middle;
-  }
 
-  .pred-meta {
+  .cycle-meta {
     display: flex; justify-content: space-between; gap: 8px;
-    font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
-    flex-wrap: wrap;
+    font-size: 11px; color: var(--muted);
+    font-variant-numeric: tabular-nums; flex-wrap: wrap;
   }
   .trigger-tag { color: var(--accent); }
+  .cycle-active {
+    margin-top: 6px; padding-top: 6px;
+    border-top: 1px dashed #1e2532;
+    font-size: 11px; color: var(--muted);
+    display: flex; justify-content: space-between; gap: 8px;
+    font-variant-numeric: tabular-nums; flex-wrap: wrap;
+  }
+  .active-up { color: var(--up); font-weight: 700; }
+  .active-down { color: var(--down); font-weight: 700; }
 
-  .mtf-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr);
-    gap: 8px; margin-bottom: 12px;
+  .settled-title {
+    font-size: 11px; color: var(--muted);
+    margin: 12px 0 6px; display: flex; justify-content: space-between;
   }
-  .mtf-box {
-    background: #0f131a; border: 1px solid #1e2532;
-    border-radius: 10px; padding: 10px;
+  .settled-list {
+    display: flex; flex-direction: column; gap: 5px;
+    max-height: 190px; overflow-y: auto;
   }
-  .mtf-box .label {
-    font-size: 11px; color: var(--muted); margin-bottom: 4px;
-    display: flex; justify-content: space-between;
-  }
-  .mtf-box .bal {
-    font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums;
-  }
-  .mtf-box .sub {
-    font-size: 10px; color: var(--muted); margin-top: 3px;
-    font-variant-numeric: tabular-nums;
-  }
-  .mtf-sub-title {
-    font-size: 11px; color: var(--muted); margin: 10px 0 6px;
-    display: flex; justify-content: space-between;
-  }
-  .mtf-list {
-    display: flex; flex-direction: column; gap: 6px;
-    max-height: 150px; overflow-y: auto;
-  }
-  .mtf-row {
+  .settled-row {
     display: flex; justify-content: space-between; align-items: center;
-    gap: 8px;
-    font-size: 12px; padding: 7px 9px;
-    background: #0f131a; border-radius: 8px;
-    font-variant-numeric: tabular-nums;
+    gap: 8px; font-size: 11px; padding: 6px 8px;
+    background: #0f131a; border-radius: 7px;
+    color: var(--muted); font-variant-numeric: tabular-nums;
   }
-  .mtf-row .side-up { color: var(--up); font-weight: 700; }
-  .mtf-row .side-down { color: var(--down); font-weight: 700; }
-  .mtf-row .muted { color: var(--muted); }
-  .mtf-row .win { color: var(--up); font-weight: 700; }
-  .mtf-row .lose { color: var(--down); font-weight: 700; }
+  .settled-row .win { color: var(--up); font-weight: 700; }
+  .settled-row .lose { color: var(--down); font-weight: 700; }
 
   .round-header {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
   .round-label { font-size: 13px; color: var(--muted); }
   .countdown {
@@ -199,34 +205,40 @@
 
   .balance-row {
     display: flex; justify-content: space-between;
-    font-size: 13px; color: var(--muted); margin-bottom: 12px;
+    font-size: 13px; color: var(--muted); margin-bottom: 10px;
+    font-variant-numeric: tabular-nums;
   }
   .balance-row strong { color: var(--text); }
 
   .result {
-    text-align: center; padding: 12px; border-radius: 12px;
-    font-size: 14px; font-weight: 600; margin-bottom: 12px;
+    text-align: center; padding: 10px; border-radius: 12px;
+    font-size: 14px; font-weight: 600; margin-bottom: 10px;
     display: none;
   }
   .result.show { display: block; }
   .result.win { background: rgba(14,203,129,0.12); color: var(--up); }
   .result.lose { background: rgba(246,70,93,0.12); color: var(--down); }
 
-  .history-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .history-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .history {
     max-height: 150px; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 6px;
+    display: flex; flex-direction: column; gap: 5px;
   }
   .history-item {
     display: flex; justify-content: space-between;
-    font-size: 12px; padding: 7px 10px;
+    font-size: 12px; padding: 6px 9px;
     background: #0f131a; border-radius: 8px; color: var(--muted);
+    font-variant-numeric: tabular-nums; gap: 8px;
   }
   .history-item .win { color: var(--up); }
   .history-item .lose { color: var(--down); }
 
+  .footer-actions {
+    margin-top: 12px; display: flex; justify-content: center;
+  }
+
   .note {
-    margin-top: 12px; font-size: 11px; color: var(--muted);
+    margin-top: 10px; font-size: 11px; color: var(--muted);
     line-height: 1.6; text-align: center;
   }
 </style>
@@ -237,7 +249,7 @@
   <div class="header">
     <div class="symbol">
       <strong>BTCUSDT</strong>
-      <span>量能黄紫线 · 1s + 多周期</span>
+      <span>多周期持久版 · VOL=1.2</span>
     </div>
     <div class="conn" id="conn">连接中…</div>
   </div>
@@ -248,46 +260,36 @@
     <div class="price-sub">
       <span>本秒开盘：<b id="openPrice">—</b></span>
       <span>本秒变化：<b id="change">—</b></span>
-      <span>K线数据：<b id="klineStatus">加载中</b></span>
+      <span>K线：<b id="klineStatus">加载中</b></span>
     </div>
   </div>
 
   <div class="card">
     <div class="section-title">
-      <h3>量能柱 / 黄线 / 紫线 预测</h3>
-      <span id="predTime">VOL参数 1.2</span>
+      <h3>多周期预测 + 模拟</h3>
+      <div class="title-right">
+        <span id="mtfNextSignal">下次信号 --s</span>
+        <button class="mini-btn" id="btnEmitNow">立即发信号</button>
+      </div>
     </div>
 
     <div class="chart-legend">
-      <span><i class="legend-dot" style="background:#0ecb81"></i>绿柱(量能)</span>
-      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线(MA5)</span>
-      <span><i class="legend-dot" style="background:#a855f7"></i>紫线(MA10)</span>
+      <span><i class="legend-dot" style="background:#0ecb81"></i>绿柱(当前量)</span>
+      <span><i class="legend-dot" style="background:#f0b90b"></i>黄线(MA5量)</span>
+      <span><i class="legend-dot" style="background:#a855f7"></i>紫线(MA10量)</span>
     </div>
 
-    <div class="pred-list" id="predList">
-      <div class="pred-item"><div class="pred-meta"><span>等待实时行情…</span></div></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="section-title">
-      <h3>多周期模拟器 · 每60秒信号</h3>
-      <span id="mtfNextSignal">下次信号 --s</span>
+    <div class="cycle-list" id="cycleList">
+      <div class="cycle-card">
+        <div class="cycle-meta"><span>等待实时行情…</span></div>
+      </div>
     </div>
 
-    <div class="mtf-grid" id="mtfStats"></div>
-
-    <div class="mtf-sub-title">
-      <span>活跃信号</span>
-      <span id="mtfActiveCount">0 笔</span>
+    <div class="settled-title">
+      <span>已结算记录（本地保存）</span>
+      <span id="settledCount">0 笔</span>
     </div>
-    <div class="mtf-list" id="mtfActive"></div>
-
-    <div class="mtf-sub-title">
-      <span>已结算记录</span>
-      <span id="mtfHistoryCount">0 笔</span>
-    </div>
-    <div class="mtf-list" id="mtfHistory"></div>
+    <div class="settled-list" id="settledList"></div>
   </div>
 
   <div class="card">
@@ -323,14 +325,18 @@
 
     <div class="result" id="result"></div>
 
-    <div class="history-title">1秒模拟结果</div>
+    <div class="history-title">1秒模拟结果（本地保存）</div>
     <div class="history" id="history"></div>
+
+    <div class="footer-actions">
+      <button class="mini-btn danger" id="btnReset">清空本地记录</button>
+    </div>
   </div>
 
   <div class="note">
-    规则：价格在黄线上＝涨，价格在黄线下＝跌；<br>
-    若价格在黄线下，但绿柱同时超过黄线、紫线且量比 ≥ 1.2，则按“放量反转”判涨。<br>
-    多周期每60秒自动发信号并自动结算；仅作模拟演示，不涉及真实资金。
+    规则：价格在黄线上＝涨，黄线下＝跌；黄线下但绿柱同时超黄线、紫线且量比≥1.2按放量反转判涨。<br>
+    多周期每60秒自动发信号并自动结算，每个周期独立1000U模拟余额、每笔10U。<br>
+    记录保存在当前浏览器本地，退出/刷新不消失；换浏览器或清缓存会清空。
   </div>
 
 </div>
@@ -340,6 +346,7 @@
   const SYMBOL = 'btcusdt';
   const WS_URL = `wss://fstream.binance.com/market/ws/${SYMBOL}@aggTrade`;
   const KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=200';
+  const STORAGE_KEY = 'contractdemo_persist_v1';
 
   const VOL_PARAM = 1.2;
   const MTF_PERIODS = [1, 3, 5, 10];
@@ -352,14 +359,10 @@
   const elOpen = $('openPrice');
   const elChange = $('change');
   const elKlineStatus = $('klineStatus');
-  const elPredList = $('predList');
-  const elPredTime = $('predTime');
+  const elCycleList = $('cycleList');
   const elMtfNextSignal = $('mtfNextSignal');
-  const elMtfStats = $('mtfStats');
-  const elMtfActive = $('mtfActive');
-  const elMtfHistory = $('mtfHistory');
-  const elMtfActiveCount = $('mtfActiveCount');
-  const elMtfHistoryCount = $('mtfHistoryCount');
+  const elSettledList = $('settledList');
+  const elSettledCount = $('settledCount');
   const elCountdown = $('countdown');
   const elRef = $('refPrice');
   const elBalance = $('balance');
@@ -367,6 +370,8 @@
   const elHistory = $('history');
   const btnUp = $('btnUp');
   const btnDown = $('btnDown');
+  const btnEmitNow = $('btnEmitNow');
+  const btnReset = $('btnReset');
   const stakeInput = $('stake');
 
   let ws = null;
@@ -378,7 +383,7 @@
   let currentPrice = null;
   let prevPrice = null;
   let baseKlines = [];
-  let lastPredRenderSec = 0;
+  let lastCycleRenderSec = 0;
 
   let secondOpen = null;
   let secondKey = null;
@@ -387,9 +392,10 @@
   let history = [];
 
   let lastSignalMinuteKey = null;
-  let mtfSignalSeq = 1;
-  let mtfActiveSignals = [];
-  let mtfHistorySignals = [];
+  let signalSeq = 1;
+  let activeSignals = [];
+  let settledSignals = [];
+
   const mtfStats = {};
   MTF_PERIODS.forEach(p => {
     mtfStats[p] = { balance: MTF_INIT_BALANCE, wins: 0, losses: 0 };
@@ -404,9 +410,92 @@
   }
 
   function timeStr(ts) {
-    return new Date(ts).toLocaleTimeString('zh-CN', { hour12: false });
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
 
+  // ---------- 本地持久化 ----------
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+
+      if (typeof data.balance === 'number' && !isNaN(data.balance)) {
+        balance = data.balance;
+      }
+
+      if (Array.isArray(data.history)) {
+        history = data.history.slice(0, 100);
+      }
+
+      if (data.mtfStats && typeof data.mtfStats === 'object') {
+        MTF_PERIODS.forEach(p => {
+          const s = data.mtfStats[p] || data.mtfStats[String(p)];
+          if (s && typeof s.balance === 'number') {
+            mtfStats[p] = {
+              balance: s.balance,
+              wins: Number(s.wins) || 0,
+              losses: Number(s.losses) || 0
+            };
+          }
+        });
+      }
+
+      if (Array.isArray(data.activeSignals)) {
+        activeSignals = data.activeSignals.filter(s => s && s.periodMin && s.expiryTime);
+      }
+
+      if (Array.isArray(data.settledSignals)) {
+        settledSignals = data.settledSignals.slice(0, 100);
+      }
+
+      const ids = [...activeSignals, ...settledSignals].map(s => Number(s.id) || 0);
+      if (ids.length) signalSeq = Math.max(...ids) + 1;
+    } catch (e) {
+      console.warn('loadState failed', e);
+    }
+  }
+
+  function saveState() {
+    try {
+      const payload = {
+        balance,
+        history: history.slice(0, 100),
+        mtfStats,
+        activeSignals: activeSignals.slice(0, 100),
+        settledSignals: settledSignals.slice(0, 100),
+        savedAt: Date.now()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {
+      // 忽略隐私模式或存储满
+    }
+  }
+
+  function resetState() {
+    if (!confirm('确定清空本地所有模拟余额和历史记录吗？')) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+
+    balance = 1000;
+    history = [];
+    activeSignals = [];
+    settledSignals = [];
+    signalSeq = 1;
+    lastSignalMinuteKey = null;
+    MTF_PERIODS.forEach(p => {
+      mtfStats[p] = { balance: MTF_INIT_BALANCE, wins: 0, losses: 0 };
+    });
+
+    renderBalance();
+    renderHistory();
+    renderSettled();
+    renderCycleCards();
+    saveState();
+  }
+
+  // ---------- 基础渲染 ----------
   function setConn(text, live) {
     elConn.textContent = text;
     elConn.classList.toggle('live', !!live);
@@ -456,14 +545,14 @@
           vol: Number(k[5])
         }));
         elKlineStatus.textContent = '已加载';
-        computeAndRenderPrediction();
+        renderCycleCards();
       }
     } catch (e) {
       elKlineStatus.textContent = '加载失败';
     }
   }
 
-  function mergeTickIntoBaseKline(price, qty) {
+  function mergeTick(price, qty) {
     const nowMin = Math.floor(Date.now() / 60000) * 60000;
     if (!baseKlines.length) return;
     const last = baseKlines[baseKlines.length - 1];
@@ -475,12 +564,7 @@
       last.vol += qty;
     } else if (nowMin > last.t) {
       baseKlines.push({
-        t: nowMin,
-        open: price,
-        high: price,
-        low: price,
-        close: price,
-        vol: qty
+        t: nowMin, open: price, high: price, low: price, close: price, vol: qty
       });
       if (baseKlines.length > 220) baseKlines.shift();
     }
@@ -492,9 +576,7 @@
     for (const k of base) {
       const b = Math.floor(k.t / bucketMs) * bucketMs;
       if (!map.has(b)) {
-        map.set(b, {
-          t: b, open: k.open, high: k.high, low: k.low, close: k.close, vol: k.vol
-        });
+        map.set(b, { t: b, open: k.open, high: k.high, low: k.low, close: k.close, vol: k.vol });
       } else {
         const cur = map.get(b);
         cur.high = Math.max(cur.high, k.high);
@@ -543,7 +625,7 @@
     } else if (greenOverYellow && greenOverPurple && volSurge) {
       dir = 'up';
       label = '涨';
-      trigger = '黄线下放量超黄紫→涨';
+      trigger = '放量超黄紫→涨';
     }
 
     const maxVal = Math.max(greenVol, yellowVol, purpleVol, 1);
@@ -553,175 +635,156 @@
 
     return {
       minutes, dir, label, trigger, price, yellowPrice,
-      greenVol, yellowVol, purpleVol, volRatio,
-      greenH, yellowH, purpleH
+      volRatio, greenH, yellowH, purpleH
     };
   }
 
-  function computeAndRenderPrediction() {
+  function renderCycleCards() {
     if (currentPrice === null || baseKlines.length < 20) {
-      elPredList.innerHTML = `
-        <div class="pred-item">
-          <div class="pred-meta"><span>K线加载中，请稍候…</span></div>
-        </div>`;
+      if (!baseKlines.length) {
+        elCycleList.innerHTML = `<div class="cycle-card"><div class="cycle-meta"><span>K线加载中…</span></div></div>`;
+      }
       return;
     }
 
-    const results = MTF_PERIODS.map(evaluatePeriod).filter(Boolean);
-    if (!results.length) return;
+    const now = Date.now();
+    elCycleList.innerHTML = MTF_PERIODS.map(p => {
+      const ev = evaluatePeriod(p);
+      if (!ev) return '';
+      const st = mtfStats[p];
 
-    elPredList.innerHTML = results.map(r => `
-      <div class="pred-item">
-        <div class="pred-top">
-          <span class="tf">${r.minutes} 分钟</span>
-          <span class="dir ${r.dir}">${r.label}</span>
-        </div>
-        <div class="mini-chart">
-          <div class="hbar" style="bottom:${r.yellowH}%"></div>
-          <div class="hbar purple" style="bottom:${r.purpleH}%"></div>
-          <div class="vbar" style="height:${r.greenH}%"></div>
-        </div>
-        <div class="pred-meta">
-          <span class="trigger-tag">${r.trigger}</span>
-          <span>绿/黄=${r.volRatio.toFixed(2)}x</span>
-        </div>
-        <div class="pred-meta" style="margin-top:4px">
-          <span>价格 ${fmt(r.price)} / 黄线 ${fmt(r.yellowPrice)}</span>
-        </div>
-      </div>
-    `).join('');
+      const periodActive = activeSignals
+        .filter(s => s.periodMin === p)
+        .sort((a, b) => b.id - a.id);
 
-    elPredTime.textContent = `VOL=${VOL_PARAM} · 更新 ${timeStr(Date.now())}`;
+      let activeHtml = `<span>最新信号：等待下一轮</span>`;
+      if (periodActive.length) {
+        const latest = periodActive[0];
+        const remain = Math.max(0, Math.ceil((latest.expiryTime - now) / 1000));
+        const cls = latest.side === 'up' ? 'active-up' : 'active-down';
+        const more = periodActive.length > 1 ? ` · 另有${periodActive.length - 1}笔` : '';
+        activeHtml = `
+          <span>最新：<b class="${cls}">${latest.label}</b> @ ${fmt(latest.entryPrice)}</span>
+          <span>剩 ${remain}s${more}</span>
+        `;
+      }
+
+      return `
+        <div class="cycle-card">
+          <div class="cycle-top">
+            <span class="cycle-name">${p} 分钟</span>
+            <div class="cycle-right">
+              <span class="dir ${ev.dir}">${ev.label}</span>
+              <span class="bal-tag">${fmt(st.balance)} U</span>
+            </div>
+          </div>
+
+          <div class="mini-chart">
+            <div class="hbar" style="bottom:${ev.yellowH}%"></div>
+            <div class="hbar purple" style="bottom:${ev.purpleH}%"></div>
+            <div class="vbar" style="height:${ev.greenH}%"></div>
+          </div>
+
+          <div class="cycle-meta">
+            <span class="trigger-tag">${ev.trigger}</span>
+            <span>绿/黄=${ev.volRatio.toFixed(2)}x</span>
+          </div>
+          <div class="cycle-meta" style="margin-top:4px">
+            <span>价 ${fmt(ev.price)} / 黄线 ${fmt(ev.yellowPrice)}</span>
+            <span>${st.wins}胜 ${st.losses}负</span>
+          </div>
+
+          <div class="cycle-active">
+            ${activeHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
-  function emitMtfSignals(now) {
-    if (currentPrice === null || baseKlines.length < 20) return;
+  // ---------- 多周期信号与结算 ----------
+  function emitSignals(now, manual = false) {
+    if (currentPrice === null || baseKlines.length < 20) {
+      if (manual) alert('K线还没加载好，稍等几秒再点');
+      return;
+    }
 
     MTF_PERIODS.forEach(periodMin => {
-      const res = evaluatePeriod(periodMin);
-      if (!res) return;
-      mtfActiveSignals.push({
-        id: mtfSignalSeq++,
+      const ev = evaluatePeriod(periodMin);
+      if (!ev) return;
+      activeSignals.push({
+        id: signalSeq++,
         periodMin,
-        side: res.dir,
-        label: res.label,
+        side: ev.dir,
+        label: ev.label,
         stake: MTF_STAKE,
         entryPrice: currentPrice,
-        trigger: res.trigger,
+        trigger: ev.trigger,
         signalTime: now,
         expiryTime: now + periodMin * 60000
       });
     });
-    renderMtfAll();
+
+    renderCycleCards();
+    saveState();
   }
 
-  function settleExpiredMtfSignals(now) {
-    if (!mtfActiveSignals.length || currentPrice === null) return false;
+  function settleExpired(now) {
+    if (!activeSignals.length || currentPrice === null) return;
     let changed = false;
 
-    for (let i = mtfActiveSignals.length - 1; i >= 0; i--) {
-      const s = mtfActiveSignals[i];
+    for (let i = activeSignals.length - 1; i >= 0; i--) {
+      const s = activeSignals[i];
       if (now >= s.expiryTime) {
         const exitPrice = currentPrice;
         const win = s.side === 'up' ? exitPrice >= s.entryPrice : exitPrice < s.entryPrice;
         const pnl = win ? s.stake : -s.stake;
 
-        const stat = mtfStats[s.periodMin];
-        stat.balance += pnl;
-        if (stat.balance < 0) stat.balance = 0;
-        if (win) stat.wins++; else stat.losses++;
+        const st = mtfStats[s.periodMin];
+        st.balance += pnl;
+        if (st.balance < 0) st.balance = 0;
+        if (win) st.wins++; else st.losses++;
 
-        mtfHistorySignals.unshift({ ...s, exitPrice, win, pnl, settleTime: now });
-        if (mtfHistorySignals.length > 60) mtfHistorySignals.pop();
+        settledSignals.unshift({ ...s, exitPrice, win, pnl, settleTime: now });
+        if (settledSignals.length > 100) settledSignals.pop();
 
-        mtfActiveSignals.splice(i, 1);
+        activeSignals.splice(i, 1);
         changed = true;
       }
     }
-    if (changed) renderMtfAll();
-    return changed;
+
+    if (changed) {
+      renderCycleCards();
+      renderSettled();
+      saveState();
+    }
   }
 
-  function renderMtfStats() {
-    elMtfStats.innerHTML = MTF_PERIODS.map(p => {
-      const st = mtfStats[p];
-      const activeCount = mtfActiveSignals.filter(s => s.periodMin === p).length;
-      return `
-        <div class="mtf-box">
-          <div class="label">
-            <span>${p} 分钟模拟</span>
-            <span>活跃 ${activeCount}</span>
-          </div>
-          <div class="bal">${fmt(st.balance)} U</div>
-          <div class="sub">${st.wins}胜 ${st.losses}负 · 每笔${MTF_STAKE}U</div>
-        </div>`;
-    }).join('');
-  }
-
-  function renderMtfActive(now = Date.now()) {
-    if (!mtfActiveSignals.length) {
-      elMtfActive.innerHTML = '<div class="mtf-row"><span class="muted">等待下一轮60秒信号…</span></div>';
-      elMtfActiveCount.textContent = '0 笔';
+  function renderSettled() {
+    if (!settledSignals.length) {
+      elSettledList.innerHTML = `<div class="settled-row"><span>暂无已结算记录</span></div>`;
+      elSettledCount.textContent = '0 笔';
       return;
     }
 
-    const sorted = [...mtfActiveSignals].sort((a, b) => a.expiryTime - b.expiryTime);
-    elMtfActiveCount.textContent = `${sorted.length} 笔`;
-
-    elMtfActive.innerHTML = sorted.map(s => {
-      const remain = Math.max(0, Math.ceil((s.expiryTime - now) / 1000));
-      const cls = s.side === 'up' ? 'side-up' : 'side-down';
-      return `
-        <div class="mtf-row">
-          <span>
-            <b>${s.periodMin}m</b>
-            <span class="${cls}">${s.label}</span>
-            <span class="muted"> @ ${fmt(s.entryPrice)}</span>
-          </span>
-          <span class="muted">剩 <b id="mtf-rem-${s.id}">${remain}s</b></span>
-        </div>`;
-    }).join('');
-  }
-
-  function updateMtfActiveCountdown(now) {
-    for (const s of mtfActiveSignals) {
-      const el = document.getElementById(`mtf-rem-${s.id}`);
-      if (el) {
-        const remain = Math.max(0, Math.ceil((s.expiryTime - now) / 1000));
-        el.textContent = `${remain}s`;
-      }
-    }
-  }
-
-  function renderMtfHistory() {
-    if (!mtfHistorySignals.length) {
-      elMtfHistory.innerHTML = '<div class="mtf-row"><span class="muted">暂无已结算记录</span></div>';
-      elMtfHistoryCount.textContent = '0 笔';
-      return;
-    }
-
-    elMtfHistoryCount.textContent = `${mtfHistorySignals.length} 笔`;
-    elMtfHistory.innerHTML = mtfHistorySignals.slice(0, 20).map(h => {
-      const sideCls = h.side === 'up' ? 'side-up' : 'side-down';
+    elSettledCount.textContent = `${settledSignals.length} 笔`;
+    elSettledList.innerHTML = settledSignals.slice(0, 50).map(h => {
+      const sideCls = h.side === 'up' ? 'active-up' : 'active-down';
       const resCls = h.win ? 'win' : 'lose';
       return `
-        <div class="mtf-row">
+        <div class="settled-row">
           <span>
-            <span class="muted">${timeStr(h.settleTime)}</span>
+            ${timeStr(h.settleTime)}
             <b>${h.periodMin}m</b>
             <span class="${sideCls}">${h.label}</span>
           </span>
           <span class="${resCls}">${h.win ? '+' : ''}${fmt(h.pnl, 0)}U</span>
-        </div>`;
+        </div>
+      `;
     }).join('');
   }
 
-  function renderMtfAll() {
-    renderMtfStats();
-    renderMtfActive();
-    renderMtfHistory();
-  }
-
+  // ---------- 1秒合约 ----------
   function alignSecondWindow() {
     const nowSec = Math.floor(Date.now() / 1000);
     if (secondKey !== nowSec) {
@@ -739,18 +802,26 @@
     const side = position.side;
     const stake = position.stake;
     const win = side === 'up' ? finalPrice >= ref : finalPrice < ref;
+    const now = Date.now();
 
     balance += win ? stake : -stake;
     if (balance < 0) balance = 0;
 
     history.unshift({
-      side, ref, final: finalPrice, stake, win, time: timeStr(Date.now())
+      side,
+      ref,
+      final: finalPrice,
+      stake,
+      win,
+      ts: now,
+      time: timeStr(now)
     });
-    if (history.length > 20) history.pop();
+    if (history.length > 100) history.pop();
 
     renderBalance();
     renderHistory();
     showResult(win, stake);
+    saveState();
   }
 
   function renderBalance() {
@@ -762,15 +833,19 @@
     elResult.textContent = win
       ? `✓ 本秒预测正确，+${fmt(stake)} USDT`
       : `✗ 本秒预测错误，-${fmt(stake)} USDT`;
-    setTimeout(() => elResult.classList.remove('show'), 2200);
+    setTimeout(() => elResult.classList.remove('show'), 1800);
   }
 
   function renderHistory() {
-    elHistory.innerHTML = history.map(h => `
-      <div class="history-item">
-        <span>${h.time} · ${h.side === 'up' ? '看涨' : '看跌'} · ${fmt(h.stake)}U</span>
-        <span class="${h.win ? 'win' : 'lose'}">${h.win ? '+' : '-'}${fmt(h.stake)}</span>
-      </div>`).join('') || '<div style="font-size:12px;color:var(--muted)">暂无记录</div>';
+    elHistory.innerHTML = history.map(h => {
+      const label = h.time || (h.ts ? timeStr(h.ts) : '');
+      return `
+        <div class="history-item">
+          <span>${label} · ${h.side === 'up' ? '看涨' : '看跌'} · ${fmt(h.stake)}U</span>
+          <span class="${h.win ? 'win' : 'lose'}">${h.win ? '+' : '-'}${fmt(h.stake)}</span>
+        </div>
+      `;
+    }).join('') || `<div style="font-size:12px;color:var(--muted)">暂无记录</div>`;
   }
 
   function placeOrder(side) {
@@ -778,35 +853,36 @@
     const stake = Number(stakeInput.value);
     if (!stake || stake <= 0) return alert('请输入有效金额');
     if (stake > balance) return alert('余额不足');
-
     position = { side, stake, refPrice: secondOpen, secondKey };
     updateButtons();
   }
 
   btnUp.addEventListener('click', () => placeOrder('up'));
   btnDown.addEventListener('click', () => placeOrder('down'));
+  btnEmitNow.addEventListener('click', () => emitSignals(Date.now(), true));
+  btnReset.addEventListener('click', resetState);
 
-  let lastTickSecond = 0;
+  // ---------- 定时与循环 ----------
+  let lastTickSec = 0;
 
   function onSecondTick(now) {
-    settleExpiredMtfSignals(now);
-    updateMtfActiveCountdown(now);
+    settleExpired(now);
 
     const minuteKey = Math.floor(now / 60000);
     if (minuteKey !== lastSignalMinuteKey && currentPrice !== null && baseKlines.length >= 20) {
       lastSignalMinuteKey = minuteKey;
-      emitMtfSignals(now);
-      computeAndRenderPrediction();
+      emitSignals(now);
     }
 
-    if (Math.floor(now / 1000) !== lastPredRenderSec) {
-      lastPredRenderSec = Math.floor(now / 1000);
-      computeAndRenderPrediction();
+    const sec = Math.floor(now / 1000);
+    if (sec !== lastCycleRenderSec) {
+      lastCycleRenderSec = sec;
+      renderCycleCards();
     }
 
     const nextMinuteBoundary = (Math.floor(now / 60000) + 1) * 60000;
     const remainSec = Math.max(0, Math.ceil((nextMinuteBoundary - now) / 1000));
-    elMtfNextSignal.textContent = `下次信号 ${remainSec}s`;
+    elMtfNextSignal.textContent = `下次 ${remainSec}s`;
   }
 
   function tickLoop() {
@@ -818,24 +894,32 @@
     alignSecondWindow();
 
     const sec = Math.floor(now / 1000);
-    if (sec !== lastTickSecond) {
-      lastTickSecond = sec;
+    if (sec !== lastTickSec) {
+      lastTickSec = sec;
       onSecondTick(now);
     }
     requestAnimationFrame(tickLoop);
   }
 
-  // 防后台节流：额外用定时器兜底触发每秒逻辑
   setInterval(() => {
     const now = Date.now();
     const sec = Math.floor(now / 1000);
-    if (sec !== lastTickSecond) {
-      lastTickSecond = sec;
+    if (sec !== lastTickSec) {
+      lastTickSec = sec;
       alignSecondWindow();
       onSecondTick(now);
     }
   }, 500);
 
+  // 退出/切后台时再保存一次
+  window.addEventListener('pagehide', saveState);
+  window.addEventListener('beforeunload', saveState);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveState();
+  });
+  setInterval(saveState, 10000);
+
+  // ---------- WebSocket ----------
   function connect() {
     setConn('连接中…', false);
     try { ws = new WebSocket(WS_URL); } catch (e) { scheduleReconnect(); return; }
@@ -859,7 +943,7 @@
       if (!p || isNaN(p)) return;
 
       currentPrice = p;
-      mergeTickIntoBaseKline(p, q);
+      mergeTick(p, q);
       alignSecondWindow();
       renderPrice();
       updateButtons();
@@ -896,9 +980,12 @@
     }
   }
 
+  // ---------- 启动 ----------
+  loadState();
   renderBalance();
   renderHistory();
-  renderMtfAll();
+  renderSettled();
+  renderCycleCards();
   tickLoop();
   loadKlines();
   setInterval(loadKlines, 60000);
@@ -906,4 +993,4 @@
 })();
 </script>
 </body>
-</html>
+  </html>
