@@ -1,144 +1,422 @@
-import time
-import numpy as np
-import pandas as pd
-import requests
-from lightgbm import LGBMClassifier
-from sklearn.model_selection import TimeSeriesSplit
-from sklearn.metrics import (accuracy_score, roc_auc_score, confusion_matrix,
-                             precision_score, recall_score, f1_score)
-
-BINANCE = "https://api.binance.com/api/v3/klines"
-FEATURES = ["rsi", "macd_hist", "ma_diff", "bb_pct", "vol_ratio", "ret_1", "ret_3", "ret_5"]
-
-# ---------- 1. 数据 ----------
-def fetch_klines(symbol, interval, total=10000):
-    rows, end_time = [], None
-    while len(rows) < total:
-        params = {"symbol": symbol, "interval": interval,
-                  "limit": min(1000, total - len(rows))}
-        if end_time:
-            params["endTime"] = end_time
-        r = requests.get(BINANCE, params=params, timeout=15)
-        r.raise_for_status()
-        batch = r.json()
-        if not batch:
-            break
-        rows = batch + rows          # 新批次更早，放前面
-        end_time = batch[0][0] - 1
-        time.sleep(0.15)
-    cols = ["open_time","open","high","low","close","volume","close_time",
-            "quote_volume","trades","taker_buy_base","taker_buy_quote","ignore"]
-    df = pd.DataFrame(rows, columns=cols)
-    for c in ["open","high","low","close","volume"]:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["open_time"] = pd.to_datetime(df["open_time"], unit="ms")
-    df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
-    return df[["open_time","open","high","low","close","volume"]]
-
-# ---------- 2. 特征 ----------
-def rsi(series, length=14):
-    delta = series.diff()
-    gain = delta.clip(lower=0)
-    loss = -delta.clip(upper=0)
-    avg_gain = gain.ewm(alpha=1/length, adjust=False).mean()
-    avg_loss = loss.ewm(alpha=1/length, adjust=False).mean()
-    rs = avg_gain / avg_loss.replace(0, np.nan)
-    return (100 - 100/(1+rs)).fillna(50)
-
-def build_features(df):
-    df = df.copy()
-    c = df["close"]
-    df["rsi"] = rsi(c, 14)
-    ema12 = c.ewm(span=12, adjust=False).mean()
-    ema26 = c.ewm(span=26, adjust=False).mean()
-    macd = ema12 - ema26
-    sig = macd.ewm(span=9, adjust=False).mean()
-    df["macd_hist"] = macd - sig
-    ema9 = c.ewm(span=9, adjust=False).mean()
-    ema21 = c.ewm(span=21, adjust=False).mean()
-    df["ma_diff"] = (ema9 - ema21) / c
-    sma20 = c.rolling(20).mean()
-    std20 = c.rolling(20).std().replace(0, np.nan)
-    df["bb_pct"] = (c - (sma20 - 2*std20)) / (4*std20)
-    df["vol_ratio"] = df["volume"] / df["volume"].rolling(20).mean()
-    df["ret_1"] = c.pct_change(1)
-    df["ret_3"] = c.pct_change(3)
-    df["ret_5"] = c.pct_change(5)
-    return df.dropna().reset_index(drop=True)
-
-# ---------- 3. 评估 ----------
-def evaluate_interval(symbol, interval, total=10000):
-    df = fetch_klines(symbol, interval, total)
-    feat = build_features(df)
-    feat["label"] = (feat["close"].shift(-1) > feat["close"]).astype(int)
-    feat["next_ret"] = feat["close"].shift(-1) / feat["close"] - 1
-    data = feat.dropna().reset_index(drop=True)
-
-    X, y, nret = data[FEATURES].values, data["label"].values, data["next_ret"].values
-    tscv = TimeSeriesSplit(n_splits=5)
-    oos_prob, oos_y, oos_ret = [], [], []
-
-    for tr, te in tscv.split(X):
-        tr = tr[:-1]                     # 砍掉训练集最后1行，防标签泄漏
-        model = LGBMClassifier(n_estimators=300, max_depth=5, learning_rate=0.05,
-                               subsample=0.8, colsample_bytree=0.8,
-                               random_state=42, verbose=-1)
-        model.fit(X[tr], y[tr])
-        oos_prob.extend(model.predict_proba(X[te])[:, 1])
-        oos_y.extend(y[te])
-        oos_ret.extend(nret[te])
-
-    oos_prob, oos_y, oos_ret = map(np.array, (oos_prob, oos_y, oos_ret))
-    pred = (oos_prob > 0.5).astype(int)
-
-    try:
-        auc = roc_auc_score(oos_y, oos_prob)
-    except ValueError:
-        auc = float("nan")
-
-    def strat(th, fee):
-        pos = (oos_prob > th).astype(int)
-        prev = np.roll(pos, 1); prev[0] = 0
-        return pos * oos_ret - fee * np.abs(pos - prev)
-
-    fee = 0.001                           # 单边 0.1%（现货保守值）
-    cum = lambda r: float(np.cumprod(1 + r)[-1] - 1)
-
-    return {
-        "interval": interval,
-        "n": len(oos_y),
-        "acc": accuracy_score(oos_y, pred),
-        "auc": auc,
-        "prec": precision_score(oos_y, pred, zero_division=0),
-        "rec": recall_score(oos_y, pred, zero_division=0),
-        "f1": f1_score(oos_y, pred, zero_division=0),
-        "cm": confusion_matrix(oos_y, pred),
-        "base_up": oos_y.mean(),
-        "buy_hold": cum(oos_ret),
-        "strat_no_fee": cum(strat(0.5, 0.0)),
-        "strat_fee": cum(strat(0.5, fee)),
-        "thresh": {th: cum(strat(th, fee)) for th in [0.5, 0.55, 0.6, 0.65]},
-        "fee_sens": {f: cum(strat(0.55, f)) for f in [0.0, 0.0005, 0.001, 0.002]},
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Binance K线条件面板</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      background: #0b0f14;
+      color: #d7e0ea;
     }
+    header {
+      padding: 14px 18px 8px;
+      border-bottom: 1px solid #1c2633;
+    }
+    h1 { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    input, button {
+      background: #121a24;
+      color: #d7e0ea;
+      border: 1px solid #2a3a4d;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    input { width: 130px; text-transform: uppercase; }
+    button { cursor: pointer; }
+    button.active {
+      background: #1f6feb;
+      border-color: #1f6feb;
+      color: #fff;
+    }
+    #status {
+      margin: 12px 18px;
+      padding: 12px;
+      border: 1px solid #1c2633;
+      border-radius: 10px;
+      background: #0f151d;
+      line-height: 1.8;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    #chart {
+      height: 520px;
+      margin: 0 12px 12px;
+    }
+    .notes {
+      margin: 0 18px 20px;
+      color: #8b9bb0;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Binance K线条件面板 · 仅观察，不自动交易</h1>
+    <div class="controls">
+      <input id="symbol" value="BTCUSDT" aria-label="交易对" />
+      <button id="applySymbol">应用交易对</button>
+      <button class="interval-btn active" data-interval="1m">1m</button>
+      <button class="interval-btn" data-interval="3m">3m</button>
+      <button class="interval-btn" data-interval="5m">5m</button>
+      <button id="reload">重连</button>
+    </div>
+  </header>
 
-def print_report(r):
-    print("=" * 64)
-    print(f"时间框架 {r['interval']}  |  样本外样本数 {r['n']}  |  基准上涨率 {r['base_up']:.1%}")
-    print(f"准确率 {r['acc']:.3f}  AUC {r['auc']:.3f}  Precision {r['prec']:.3f}  "
-          f"Recall {r['rec']:.3f}  F1 {r['f1']:.3f}")
-    print(f"混淆矩阵 [[TN FP] [FN TP]]:\n{r['cm']}")
-    print(f"买入持有收益 {r['buy_hold']:+.2%}")
-    print(f"策略(阈0.5) 无费 {r['strat_no_fee']:+.2%}  |  含0.1%费 {r['strat_fee']:+.2%}")
-    print("阈值敏感性(含0.1%费): " +
-          "  ".join(f"{th}:{v:+.2%}" for th, v in r["thresh"].items()))
-    print("手续费敏感性(阈0.55): " +
-          "  ".join(f"{f*100:.2f}%:{v:+.2%}" for f, v in r["fee_sens"].items()))
-    verdict = ("信号偏弱" if r["acc"] < 0.52 else
-               "边际信号" if r["acc"] < 0.55 else "有一定信号")
-    tradeable = "可交易" if r["strat_fee"] > 0 and r["acc"] > 0.53 else "不建议实盘"
-    print(f"结论：{verdict} / {tradeable}")
-    print("=" * 64)
+  <div id="status">初始化中...</div>
+  <div id="chart"></div>
 
-if __name__ == "__main__":
-    for interval in ["1m", "3m", "5m"]:
-        print_report(evaluate_interval("BTCUSDT", interval, total=10000))
+  <div class="notes">
+    数据来自币安公开行情接口。该页面只计算指标并展示“条件是否满足”，
+    不构成投资建议，也不会自动下单。短周期噪声大，任何信号都可能失效。
+  </div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const MAX_CANDLES = 500;
+
+      const state = {
+        symbol: "BTCUSDT",
+        interval: "1m",
+        candles: [],
+        ws: null,
+        chart: null,
+        candleSeries: null,
+        ema9Series: null,
+        ema21Series: null,
+        reconnectTimer: null,
+        loadId: 0
+      };
+
+      function initChart() {
+        if (state.chart) return;
+        const container = $("chart");
+        state.chart = LightweightCharts.createChart(container, {
+          width: container.clientWidth,
+          height: container.clientHeight,
+          layout: { background: { color: "#0b0f14" }, textColor: "#d7e0ea" },
+          grid: { vertLines: { color: "#1c2633" }, horzLines: { color: "#1c2633" } },
+          rightPriceScale: { borderColor: "#2a3a4d" },
+          timeScale: { borderColor: "#2a3a4d", timeVisible: true, secondsVisible: true }
+        });
+
+        state.candleSeries = state.chart.addCandlestickSeries({
+          upColor: "#26a69a",
+          downColor: "#ef5350",
+          borderUpColor: "#26a69a",
+          borderDownColor: "#ef5350",
+          wickUpColor: "#26a69a",
+          wickDownColor: "#ef5350"
+        });
+
+        state.ema9Series = state.chart.addLineSeries({
+          color: "#f5c542",
+          lineWidth: 1,
+          priceLineVisible: false
+        });
+
+        state.ema21Series = state.chart.addLineSeries({
+          color: "#7aa2ff",
+          lineWidth: 1,
+          priceLineVisible: false
+        });
+
+        new ResizeObserver(() => {
+          state.chart.applyOptions({
+            width: container.clientWidth,
+            height: container.clientHeight
+          });
+        }).observe(container);
+      }
+
+      function ema(values, period) {
+        const out = Array(values.length).fill(null);
+        if (values.length < period) return out;
+        const k = 2 / (period + 1);
+        let sum = 0;
+        for (let i = 0; i < period; i++) sum += values[i];
+        out[period - 1] = sum / period;
+        for (let i = period; i < values.length; i++) {
+          out[i] = values[i] * k + out[i - 1] * (1 - k);
+        }
+        return out;
+      }
+
+      function rsi(values, period = 7) {
+        const out = Array(values.length).fill(null);
+        if (values.length <= period) return out;
+        let gains = 0;
+        let losses = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = values[i] - values[i - 1];
+          if (diff >= 0) gains += diff;
+          else losses -= diff;
+        }
+        let avgGain = gains / period;
+        let avgLoss = losses / period;
+        out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+
+        for (let i = period + 1; i < values.length; i++) {
+          const diff = values[i] - values[i - 1];
+          const gain = diff > 0 ? diff : 0;
+          const loss = diff < 0 ? -diff : 0;
+          avgGain = (avgGain * (period - 1) + gain) / period;
+          avgLoss = (avgLoss * (period - 1) + loss) / period;
+          out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        }
+        return out;
+      }
+
+      function macd(values, fast = 12, slow = 26, signalPeriod = 9) {
+        const fastE = ema(values, fast);
+        const slowE = ema(values, slow);
+        const line = values.map((_, i) =>
+          fastE[i] != null && slowE[i] != null ? fastE[i] - slowE[i] : null
+        );
+
+        const signal = Array(values.length).fill(null);
+        const hist = Array(values.length).fill(null);
+        const first = line.findIndex((v) => v != null);
+        if (first >= 0) {
+          const compact = line.slice(first);
+          const sig = ema(compact, signalPeriod);
+          for (let j = 0; j < sig.length; j++) {
+            const i = first + j;
+            if (sig[j] != null && line[i] != null) {
+              signal[i] = sig[j];
+              hist[i] = line[i] - sig[j];
+            }
+          }
+        }
+        return { line, signal, hist };
+      }
+
+      function bollinger(values, period = 20, mult = 2) {
+        const mid = Array(values.length).fill(null);
+        const upper = Array(values.length).fill(null);
+        const lower = Array(values.length).fill(null);
+        const bandwidth = Array(values.length).fill(null);
+
+        for (let i = period - 1; i < values.length; i++) {
+          const slice = values.slice(i - period + 1, i + 1);
+          const mean = slice.reduce((a, b) => a + b, 0) / period;
+          const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period;
+          const sd = Math.sqrt(variance);
+          mid[i] = mean;
+          upper[i] = mean + mult * sd;
+          lower[i] = mean - mult * sd;
+          bandwidth[i] = mean ? (upper[i] - lower[i]) / mean : null;
+        }
+        return { mid, upper, lower, bandwidth };
+      }
+
+      function setChartData() {
+        if (!state.candleSeries) return;
+        const candles = state.candles;
+        state.candleSeries.setData(candles.map((c) => ({
+          time: c.t,
+          open: c.o,
+          high: c.h,
+          low: c.l,
+          close: c.c
+        })));
+
+        const closes = candles.map((c) => c.c);
+        const e9 = ema(closes, 9);
+        const e21 = ema(closes, 21);
+
+        const toLine = (arr) => candles
+          .map((c, i) => ({ time: c.t, value: arr[i] }))
+          .filter((p) => p.value != null);
+
+        state.ema9Series.setData(toLine(e9));
+        state.ema21Series.setData(toLine(e21));
+      }
+
+      function updateStatus() {
+        const candles = state.candles;
+        if (!candles.length) {
+          $("status").textContent = "暂无数据";
+          return;
+        }
+
+        const closes = candles.map((c) => c.c);
+        const e9 = ema(closes, 9);
+        const e21 = ema(closes, 21);
+        const r7 = rsi(closes, 7);
+        const m = macd(closes);
+        const bb = bollinger(closes, 20, 2);
+
+        const last = closes.length - 1;
+        const prev = last - 1;
+        const price = closes[last];
+        const vE9 = e9[last];
+        const vE21 = e21[last];
+        const vRsi = r7[last];
+        const vHist = m.hist[last];
+        const vBw = bb.bandwidth[last];
+
+        const recentBw = bb.bandwidth.filter((v) => v != null).slice(-20);
+        const avgBw = recentBw.length
+          ? recentBw.reduce((a, b) => a + b, 0) / recentBw.length
+          : null;
+        const squeeze = vBw != null && avgBw != null && vBw < avgBw * 0.8;
+
+        const crossUp = prev >= 0 && e9[prev] != null && e21[prev] != null &&
+          e9[prev] <= e21[prev] && vE9 > vE21;
+        const crossDown = prev >= 0 && e9[prev] != null && e21[prev] != null &&
+          e9[prev] >= e21[prev] && vE9 < vE21;
+
+        let condition = "条件不满足 / 观望";
+        if (squeeze) {
+          condition = "波动率挤压中：等待方向释放，不预设涨跌";
+        } else if (vE9 > vE21 && vHist > 0 && vRsi > 45 && vRsi < 70) {
+          condition = "多头条件满足（仅条件，不是预测）";
+        } else if (vE9 < vE21 && vHist < 0 && vRsi > 30 && vRsi < 55) {
+          condition = "空头条件满足（仅条件，不是预测）";
+        }
+
+        $("status").textContent = [
+          `交易对: ${state.symbol}    周期: ${state.interval}`,
+          `最新价: ${price}`,
+          `EMA9: ${vE9 != null ? vE9.toFixed(6) : "-"}    EMA21: ${vE21 != null ? vE21.toFixed(6) : "-"}`,
+          `RSI7: ${vRsi != null ? vRsi.toFixed(2) : "-"}`,
+          `MACD柱: ${vHist != null ? vHist.toFixed(6) : "-"}`,
+          `布林带宽: ${vBw != null ? vBw.toFixed(6) : "-"}    挤压: ${squeeze ? "是" : "否"}`,
+          `EMA交叉: ${crossUp ? "金叉" : crossDown ? "死叉" : "无"}`,
+          `状态: ${condition}`
+        ].join("\n");
+      }
+
+      function closeWS() {
+        if (state.ws) {
+          state.ws.onclose = null;
+          state.ws.onerror = null;
+          state.ws.onmessage = null;
+          try { state.ws.close(); } catch (_) {}
+          state.ws = null;
+        }
+      }
+
+      function connectWS(token) {
+        closeWS();
+        if (token !== state.loadId) return;
+
+        const stream = `${state.symbol.toLowerCase()}@kline_${state.interval}`;
+        const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${stream}`);
+        state.ws = ws;
+
+        ws.onmessage = (event) => {
+          if (token !== state.loadId) return;
+          let msg;
+          try { msg = JSON.parse(event.data); } catch (_) { return; }
+          const k = msg.k;
+          if (!k) return;
+
+          const c = {
+            t: Math.floor(k.t / 1000),
+            o: Number(k.o),
+            h: Number(k.h),
+            l: Number(k.l),
+            c: Number(k.c),
+            v: Number(k.v)
+          };
+
+          const last = state.candles[state.candles.length - 1];
+          if (last && last.t === c.t) {
+            state.candles[state.candles.length - 1] = c;
+          } else {
+            state.candles.push(c);
+            if (state.candles.length > MAX_CANDLES) state.candles.shift();
+          }
+
+          setChartData();
+          updateStatus();
+        };
+
+        ws.onerror = () => {
+          try { ws.close(); } catch (_) {}
+        };
+
+        ws.onclose = () => {
+          if (token !== state.loadId) return;
+          state.reconnectTimer = setTimeout(() => connectWS(token), 3000);
+        };
+      }
+
+      async function load() {
+        const token = ++state.loadId;
+        closeWS();
+        clearTimeout(state.reconnectTimer);
+
+        initChart();
+        state.candles = [];
+        setChartData();
+        $("status").textContent = `加载 ${state.symbol} ${state.interval} 历史K线...`;
+
+        const url = `https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(state.symbol)}&interval=${encodeURIComponent(state.interval)}&limit=${MAX_CANDLES}`;
+
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (token !== state.loadId) return;
+
+          state.candles = data.map((k) => ({
+            t: Math.floor(k[0] / 1000),
+            o: Number(k[1]),
+            h: Number(k[2]),
+            l: Number(k[3]),
+            c: Number(k[4]),
+            v: Number(k[5])
+          }));
+
+          setChartData();
+          updateStatus();
+          connectWS(token);
+        } catch (err) {
+          if (token !== state.loadId) return;
+          $("status").textContent =
+            `历史K线加载失败：${err.message}\n` +
+            `可能是网络/地区限制或币安公开接口不可达。可换网络或自建代理。`;
+        }
+      }
+
+      document.querySelectorAll(".interval-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".interval-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.interval = btn.dataset.interval;
+          load();
+        });
+      });
+
+      $("applySymbol").addEventListener("click", () => {
+        const raw = $("symbol").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        state.symbol = raw || "BTCUSDT";
+        $("symbol").value = state.symbol;
+        load();
+      });
+
+      $("reload").addEventListener("click", load);
+
+      window.addEventListener("beforeunload", closeWS);
+
+      load();
+    })();
+  </script>
+</body>
+</html>
