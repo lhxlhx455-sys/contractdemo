@@ -3,867 +3,316 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>量价异动信号追踪</title>
+<title>AI事件合约预测终端</title>
 <style>
-  :root {
-    --bg: #0b0e14;
-    --card: #111620;
-    --card2: #0f131a;
-    --border: #222b3a;
-    --text: #e6e9ef;
-    --muted: #8b95a7;
-    --green: #0ecb81;
-    --red: #f6465d;
-    --blue: #5b8def;
-    --blue-bg: rgba(91, 141, 239, 0.14);
-    --green-bg: rgba(14, 203, 129, 0.12);
-    --red-bg: rgba(246, 70, 93, 0.12);
-    --yellow: #f0b90b;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: #05070b;
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    padding: 14px 10px 40px;
-  }
-  .app { width: 100%; max-width: 520px; }
-
-  .topbar {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 10px; margin-bottom: 12px;
-  }
-  .symbol-line {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  }
-  .symbol {
-    font-size: 24px; font-weight: 800; letter-spacing: 0.5px;
-  }
-  .badge {
-    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
-    border: 1px solid var(--border);
-  }
-  .badge.level {
-    color: #8fb0ff; border-color: rgba(91,141,239,0.4);
-    background: var(--blue-bg);
-  }
-  .badge.bull {
-    color: var(--green); border-color: rgba(14,203,129,0.4);
-    background: var(--green-bg);
-  }
-  .badge.bear {
-    color: var(--red); border-color: rgba(246,70,93,0.4);
-    background: var(--red-bg);
-  }
-  .sub-line {
-    display: flex; align-items: center; gap: 8px; margin-top: 8px;
-    font-size: 12px; color: var(--muted); flex-wrap: wrap;
-  }
-  .updated-tag {
-    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
-    color: #8fb0ff; background: var(--blue-bg);
-    border: 1px solid rgba(91,141,239,0.35);
-  }
-  .top-actions {
-    display: flex; flex-direction: column; gap: 6px;
-    align-items: flex-end;
-  }
-  .btn-sm {
-    border: 1px solid var(--border);
-    background: #0f131a;
-    color: var(--text);
-    border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .btn-sm.primary {
-    border-color: var(--blue);
-    color: #9ab7ff;
-    background: var(--blue-bg);
-  }
-  .btn-sm.danger {
-    border-color: var(--red);
-    color: var(--red);
-    background: var(--red-bg);
-  }
-
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px;
-    margin-bottom: 12px;
-  }
-  .card-title {
-    font-size: 12px; color: var(--muted); margin-bottom: 10px;
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 8px; flex-wrap: wrap;
-  }
-  .summary-main {
-    font-size: 17px; font-weight: 700; line-height: 1.5;
-    color: var(--green);
-    word-break: break-word;
-  }
-  .summary-main.bear { color: var(--red); }
-  .summary-main.neutral { color: var(--yellow); }
-
-  .quality-head {
-    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
-  }
-  .score-pill {
-    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
-    color: #8fb0ff; background: var(--blue-bg);
-    border: 1px solid rgba(91,141,239,0.35);
-  }
-  .quality-line {
-    font-size: 12px; color: var(--muted); margin-bottom: 6px;
-    line-height: 1.5;
-  }
-  .quality-reason {
-    font-size: 12px; color: var(--text); line-height: 1.55;
-  }
-
-  .track-status {
-    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
-  }
-  .track-live {
-    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
-    color: var(--green); background: var(--green-bg);
-    border: 1px solid rgba(14,203,129,0.35);
-  }
-  .track-time {
-    font-size: 11px; color: var(--muted);
-  }
-  .track-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-  }
-  .track-box {
-    background: var(--card2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-  }
-  .track-label {
-    font-size: 11px; color: var(--muted); margin-bottom: 6px;
-  }
-  .track-value {
-    font-size: 18px; font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  .track-sub {
-    font-size: 10px; color: var(--muted); margin-top: 4px;
-    font-variant-numeric: tabular-nums;
-  }
-  .positive { color: var(--green); }
-  .negative { color: var(--red); }
-
-  .controls {
-    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
-  }
-  .controls select, .controls input {
-    background: var(--card2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 13px;
-    outline: none;
-  }
-  .controls select { flex: 1; min-width: 120px; }
-  .period-tabs {
-    display: flex; gap: 6px; flex-wrap: wrap;
-  }
-  .period-btn {
-    border: 1px solid var(--border);
-    background: var(--card2);
-    color: var(--muted);
-    border-radius: 8px;
-    padding: 7px 10px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .period-btn.active {
-    color: #9ab7ff;
-    border-color: var(--blue);
-    background: var(--blue-bg);
-  }
-
-  .scan-list {
-    display: flex; flex-direction: column; gap: 6px;
-    max-height: 260px; overflow-y: auto;
-  }
-  .scan-item {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 8px;
-    background: var(--card2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .scan-item .left {
-    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  }
-  .scan-item .right {
-    text-align: right;
-    color: var(--muted);
-  }
-  .scan-symbol { font-weight: 700; color: var(--text); }
-  .mini-level {
-    font-size: 10px; padding: 2px 6px; border-radius: 4px;
-    background: var(--blue-bg); color: #8fb0ff;
-  }
-  .mini-dir-up { color: var(--green); font-weight: 700; }
-  .mini-dir-down { color: var(--red); font-weight: 700; }
-
-  .note {
-    font-size: 11px; color: var(--muted);
-    line-height: 1.6; text-align: center; margin-top: 8px;
-  }
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d18;color:#fff;
+ font-family:Arial,"Microsoft YaHei",sans-serif;
+}
+header{
+ padding:20px;text-align:center;
+ background:#111a2c;border-bottom:1px solid #25334c;
+}
+header h2{margin:0;color:#36d6a0}
+header p{color:#8493aa;font-size:12px}
+.container{max-width:1100px;margin:auto;padding:18px}
+.card{
+ background:#111a2c;border:1px solid #26344b;
+ border-radius:12px;padding:18px;margin-bottom:15px;
+}
+.price{text-align:center;font-size:34px;font-weight:bold;color:#35d69a}
+.label{color:#8493aa;font-size:13px;margin-bottom:10px}
+.coins,.periods{
+ display:flex;gap:10px;flex-wrap:wrap;
+}
+button{
+ flex:1;padding:13px;border:1px solid #34445e;
+ border-radius:8px;background:#1b2940;
+ color:#fff;font-size:15px;cursor:pointer;
+}
+button.active{background:#147a64;border-color:#35d69a}
+button:hover{opacity:.85}
+.grid{
+ display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+}
+.signal{text-align:center;padding:25px 10px}
+.signal h1{font-size:32px;margin:15px 0}
+.up{color:#35d69a}
+.down{color:#ff5268}
+.neutral{color:#f4c45e}
+.prob{
+ height:10px;background:#29354b;border-radius:10px;
+ overflow:hidden;margin:15px 0;
+}
+.prob div{height:100%;background:#35d69a}
+canvas{width:100%;height:220px}
+.history{font-size:13px;line-height:2}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:12px;border-bottom:1px solid #29354b;text-align:center}
+th{color:#8493aa}
+.footer{text-align:center;color:#687991;font-size:12px;padding:20px}
+@media(max-width:600px){
+ .grid{grid-template-columns:1fr}
+ .price{font-size:28px}
+}
 </style>
 </head>
 <body>
-<div class="app">
 
-  <div class="topbar">
-    <div>
-      <div class="symbol-line">
-        <span class="symbol" id="symbolName">BTCUSDT</span>
-        <span class="badge level" id="levelBadge">--级</span>
-        <span class="badge bull" id="dirBadge">等待信号</span>
-      </div>
-      <div class="sub-line">
-        <span class="updated-tag" id="updatedTag">UPDATED</span>
-        <span id="volumeTypeText">Volume · 1h成交量</span>
-      </div>
-    </div>
-    <div class="top-actions">
-      <button class="btn-sm primary" id="btnRefresh">刷新</button>
-      <button class="btn-sm" id="btnScan">扫描热门</button>
-    </div>
-  </div>
+<header>
+<h2>⚡ AI EVENT PREDICTION</h2>
+<p>智能事件合约 · 短周期涨跌预测终端</p>
+</header>
 
-  <div class="controls">
-    <select id="symbolSelect"></select>
-    <div class="period-tabs" id="periodTabs">
-      <button class="period-btn" data-p="1m">1m</button>
-      <button class="period-btn" data-p="5m">5m</button>
-      <button class="period-btn" data-p="15m">15m</button>
-      <button class="period-btn active" data-p="1h">1h</button>
-    </div>
-  </div>
+<div class="container">
 
-  <div class="card">
-    <div class="card-title">
-      <span>关键指标摘要</span>
-      <span id="klineStatus" style="color:var(--muted)">加载中…</span>
-    </div>
-    <div class="summary-main" id="summaryMain">正在获取行情…</div>
-  </div>
+<div class="card">
+<div class="label">选择交易币种</div>
+<div class="coins">
+<button class="active" onclick="setCoin('BTCUSDT',this)">BTC</button>
+<button onclick="setCoin('ETHUSDT',this)">ETH</button>
+<button onclick="setCoin('SOLUSDT',this)">SOL</button>
+</div>
+</div>
 
-  <div class="card">
-    <div class="card-title">
-      <span>信号质量评级（独立辅助层）</span>
-    </div>
-    <div class="quality-head">
-      <span class="score-pill" id="scorePill">--级 · --分</span>
-    </div>
-    <div class="quality-line" id="qualityLine">
-      新鲜度：-- · 确认维度：--
-    </div>
-    <div class="quality-reason" id="qualityReason">
-      等待量价数据计算…
-    </div>
-  </div>
+<div class="card" style="text-align:center">
+<div class="label">实时市场价格</div>
+<div class="price" id="price">加载中...</div>
+<div id="change">正在获取行情</div>
+</div>
 
-  <div class="card">
-    <div class="card-title">
-      <span>信号表现（24H 追踪）</span>
-    </div>
-    <div class="track-status">
-      <span class="track-live" id="trackStatus">未触发追踪</span>
-      <span class="track-time" id="trackUpdated">最近更新：--</span>
-    </div>
+<div class="card">
+<div class="label">选择预测周期</div>
+<div class="periods">
+<button class="active" onclick="setPeriod('1m',this)">1分钟</button>
+<button onclick="setPeriod('3m',this)">3分钟</button>
+<button onclick="setPeriod('5m',this)">5分钟</button>
+</div>
+</div>
 
-    <div class="track-grid">
-      <div class="track-box">
-        <div class="track-label">发起价格（不可变）</div>
-        <div class="track-value" id="entryPrice">—</div>
-        <div class="track-sub" id="entryTime">--</div>
-      </div>
-      <div class="track-box">
-        <div class="track-label">当前价格 / 当前收益</div>
-        <div class="track-value" id="currentPrice">—</div>
-        <div class="track-sub positive" id="currentReturn">--%</div>
-      </div>
-      <div class="track-box">
-        <div class="track-label">最大有利涨幅</div>
-        <div class="track-value positive" id="mfeValue">--%</div>
-        <div class="track-sub">MFE 峰值</div>
-      </div>
-      <div class="track-box">
-        <div class="track-label">最大不利波动</div>
-        <div class="track-value negative" id="maeValue">--%</div>
-        <div class="track-sub">MAE 回撤</div>
-      </div>
-    </div>
-  </div>
+<div class="card">
+<div class="label">AI趋势分析</div>
+<canvas id="chart"></canvas>
+</div>
 
-  <div class="card">
-    <div class="card-title">
-      <span>热门放量扫描结果</span>
-      <span id="scanStatus" style="color:var(--muted)">点击“扫描热门”</span>
-    </div>
-    <div class="scan-list" id="scanList">
-      <div class="scan-item">
-        <span style="color:var(--muted)">暂无扫描结果</span>
-      </div>
-    </div>
-  </div>
+<div class="card signal">
+<div class="label">AI预测结果</div>
+<h1 id="signal" class="neutral">分析中...</h1>
+<div id="confidence">等待行情数据</div>
+<div class="prob"><div id="bar" style="width:50%"></div></div>
+<div class="label">距离下一次预测更新</div>
+<h2 id="countdown">--:--</h2>
+</div>
 
-  <div style="text-align:center">
-    <button class="btn-sm danger" id="btnResetTrack">清空本地追踪</button>
-  </div>
+<div class="grid">
+<div class="card signal">
+<div class="label">1分钟预测</div>
+<h2 id="s1">--</h2>
+<div id="p1">--</div>
+</div>
+<div class="card signal">
+<div class="label">3分钟预测</div>
+<h2 id="s3">--</h2>
+<div id="p3">--</div>
+</div>
+<div class="card signal">
+<div class="label">5分钟预测</div>
+<h2 id="s5">--</h2>
+<div id="p5">--</div>
+</div>
+</div>
 
-  <div class="note">
-    新思路：只做量价异动识别 + 信号质量评级 + 24H表现追踪（MFE/MAE）。<br>
-    仅作数据展示与模拟追踪，不构成投资建议。
-  </div>
+<div class="card">
+<div class="label">预测历史记录</div>
+<table>
+<thead>
+<tr>
+<th>时间</th>
+<th>币种</th>
+<th>周期</th>
+<th>预测方向</th>
+</tr>
+</thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+
+<div class="footer">
+AI行情分析系统 · 仅供研究与模拟使用<br>
+预测概率为技术指标估算，不代表真实胜率或未来收益。
+</div>
 
 </div>
 
 <script>
-(() => {
-  const FUTURES_API = 'https://fapi.binance.com';
-  const WS_BASE = 'wss://fstream.binance.com/market/ws/';
-  const STORAGE_KEY = 'volume_price_tracker_v1';
-
-  const $ = id => document.getElementById(id);
-  const elSymbolName = $('symbolName');
-  const elLevelBadge = $('levelBadge');
-  const elDirBadge = $('dirBadge');
-  const elUpdatedTag = $('updatedTag');
-  const elVolumeTypeText = $('volumeTypeText');
-  const elSymbolSelect = $('symbolSelect');
-  const elPeriodTabs = $('periodTabs');
-  const elKlineStatus = $('klineStatus');
-  const elSummaryMain = $('summaryMain');
-  const elScorePill = $('scorePill');
-  const elQualityLine = $('qualityLine');
-  const elQualityReason = $('qualityReason');
-  const elTrackStatus = $('trackStatus');
-  const elTrackUpdated = $('trackUpdated');
-  const elEntryPrice = $('entryPrice');
-  const elEntryTime = $('entryTime');
-  const elCurrentPrice = $('currentPrice');
-  const elCurrentReturn = $('currentReturn');
-  const elMfeValue = $('mfeValue');
-  const elMaeValue = $('maeValue');
-  const elScanList = $('scanList');
-  const elScanStatus = $('scanStatus');
-  const btnRefresh = $('btnRefresh');
-  const btnScan = $('btnScan');
-  const btnResetTrack = $('btnResetTrack');
-
-  let currentSymbol = 'BTCUSDT';
-  let currentPeriod = '1h';
-  let currentKlines = [];
-  let currentPrice = null;
-  let currentTicker = null;
-  let currentSignal = null;
-  let ws = null;
-  let refreshTimer = null;
-  let trackers = {}; // key: SYMBOL|period -> tracker
-
-  // ---------- 本地保存 ----------
-  function loadTrackers() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) trackers = JSON.parse(raw) || {};
-    } catch (e) {
-      trackers = {};
-    }
-  }
-  function saveTrackers() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trackers));
-    } catch (e) {}
-  }
-
-  // ---------- 工具 ----------
-  function fmtPrice(n) {
-    if (n === null || n === undefined || isNaN(n)) return '—';
-    const v = Number(n);
-    if (Math.abs(v) >= 1000) return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (Math.abs(v) >= 1) return v.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
-    return v.toLocaleString('en-US', { minimumFractionDigits: 5, maximumFractionDigits: 6 });
-  }
-
-  function fmtNum(n) {
-    if (n === null || n === undefined || isNaN(n)) return '—';
-    return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  }
-
-  function fmtTime(ts) {
-    const d = new Date(ts);
-    const pad = n => String(n).padStart(2, '0');
-    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  }
-
-  function periodToMs(p) {
-    if (p === '1m') return 60000;
-    if (p === '5m') return 5 * 60000;
-    if (p === '15m') return 15 * 60000;
-    return 60 * 60000;
-  }
-
-  function periodText(p) {
-    if (p === '1m') return '1m';
-    if (p === '5m') return '5m';
-    if (p === '15m') return '15m';
-    return '1h';
-  }
-
-  // ---------- 获取币安数据 ----------
-  async function fetchJson(url) {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.json();
-  }
-
-  async function loadTopSymbols() {
-    try {
-      const data = await fetchJson(`${FUTURES_API}/fapi/v1/ticker/24hr`);
-      const list = data
-        .filter(x => x.symbol.endsWith('USDT') && Number(x.quoteVolume) > 0)
-        .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
-        .slice(0, 25);
-
-      const options = list.map(x => `<option value="${x.symbol}">${x.symbol}</option>`).join('');
-      elSymbolSelect.innerHTML = options;
-      if (!list.some(x => x.symbol === currentSymbol) && list.length) {
-        currentSymbol = list[0].symbol;
-      }
-      elSymbolSelect.value = currentSymbol;
-    } catch (e) {
-      elSymbolSelect.innerHTML = `<option value="BTCUSDT">BTCUSDT</option><option value="ETHUSDT">ETHUSDT</option><option value="SOLUSDT">SOLUSDT</option>`;
-    }
-  }
-
-  async function loadKlines(symbol, period) {
-    elKlineStatus.textContent = '加载K线中…';
-    const url = `${FUTURES_API}/fapi/v1/klines?symbol=${symbol}&interval=${period}&limit=30`;
-    const data = await fetchJson(url);
-
-    currentKlines = data.map(k => ({
-      t: Number(k[0]),
-      open: Number(k[1]),
-      high: Number(k[2]),
-      low: Number(k[3]),
-      close: Number(k[4]),
-      vol: Number(k[5]),
-      closeTime: Number(k[6]),
-      quoteVol: Number(k[7])
-    }));
-    elKlineStatus.textContent = 'K线已加载';
-  }
-
-  async function loadTicker(symbol) {
-    const url = `${FUTURES_API}/fapi/v1/ticker/24hr?symbol=${symbol}`;
-    currentTicker = await fetchJson(url);
-    if (currentPrice === null) currentPrice = Number(currentTicker.lastPrice);
-  }
-
-  // ---------- 信号计算 ----------
-  function calculateSignal(klines, period) {
-    if (!klines || klines.length < 10) return null;
-
-    const n = klines.length;
-    const cur = klines[n - 1];
-    const baseArr = klines.slice(Math.max(0, n - 21), n - 1);
-    const avgVol = baseArr.reduce((a, b) => a + b.vol, 0) / Math.max(1, baseArr.length);
-    const avgQuote = baseArr.reduce((a, b) => a + b.quoteVol, 0) / Math.max(1, baseArr.length);
-
-    const intervalMs = periodToMs(period);
-    const now = Date.now();
-    const inProgress = now < cur.closeTime;
-    const elapsed = Math.max(1000, Math.min(intervalMs, now - cur.t));
-    const fraction = elapsed / intervalMs;
-
-    // 进行中的K线用年化成交量，但限制最小分母避免开盘瞬间误报
-    const effectiveFraction = inProgress ? Math.max(fraction, 0.2) : 1;
-    const projectedVol = inProgress ? cur.vol / effectiveFraction : cur.vol;
-    const volRatio = avgVol > 0 ? projectedVol / avgVol : 1;
-
-    const price = currentPrice !== null ? currentPrice : cur.close;
-    const pctChange = cur.open > 0 ? ((price - cur.open) / cur.open) * 100 : 0;
-    const absPct = Math.abs(pctChange);
-
-    const quoteVol = inProgress ? cur.quoteVol / effectiveFraction : cur.quoteVol;
-
-    let score = 0;
-    score += Math.min(45, Math.log2(Math.max(1, volRatio)) * 18);
-    score += Math.min(35, absPct * 14);
-    score += Math.min(20, Math.log10(Math.max(1, quoteVol)) * 3);
-    score = Math.round(Math.max(0, Math.min(100, score)));
-
-    let level = 'D级';
-    if (score >= 80) level = 'A级';
-    else if (score >= 60) level = 'B级';
-    else if (score >= 40) level = 'C级';
-
-    let side = 'neutral';
-    let dirLabel = '观望';
-    if (pctChange >= 0.15) { side = 'up'; dirLabel = '看涨 (BULLISH)'; }
-    else if (pctChange <= -0.15) { side = 'down'; dirLabel = '看跌 (BEARISH)'; }
-    else {
-      side = pctChange >= 0 ? 'up' : 'down';
-      dirLabel = pctChange >= 0 ? '偏多 (WEAK BULL)' : '偏空 (WEAK BEAR)';
-    }
-
-    const fresh = inProgress && fraction <= 0.75 ? 'FRESH' : (inProgress ? 'UPDATING' : 'CLOSED');
-    const dims = [];
-    if (volRatio >= 1.2) dims.push('volume');
-    if (absPct >= 0.25) dims.push('price');
-    if (quoteVol >= 1000000) dims.push('liquidity');
-
-    const reasonParts = [];
-    reasonParts.push(`${periodText(period)} 放量 ${volRatio.toFixed(2)}x`);
-    if (absPct >= 0.25) {
-      reasonParts.push(`伴随明显价格变动 (${pctChange >= 0 ? '+' : ''}${pctChange.toFixed(2)}%)`);
-    } else {
-      reasonParts.push(`价格波动有限 (${pctChange >= 0 ? '+' : ''}${pctChange.toFixed(2)}%)`);
-    }
-    if (!dims.includes('liquidity')) reasonParts.push('成交额偏低');
-    reasonParts.push('缺少 OI/主动买卖确认');
-
-    return {
-      score,
-      level,
-      side,
-      dirLabel,
-      volRatio,
-      pctChange,
-      quoteVol,
-      fresh,
-      dims,
-      reason: reasonParts.join('，'),
-      inProgress
-    };
-  }
-
-  // ---------- 渲染 ----------
-  function renderSummary(sig) {
-    if (!sig) {
-      elSummaryMain.textContent = '暂无有效量价数据';
-      return;
-    }
-
-    const volTxt = `${sig.volRatio.toFixed(2)}x`;
-    const pctTxt = `${sig.pctChange >= 0 ? '+' : ''}${sig.pctChange.toFixed(2)}%`;
-    const amountTxt = fmtNum(sig.quoteVol);
-
-    elSummaryMain.textContent =
-      `放量 ${volTxt}  |  ${periodText(currentPeriod)}涨跌 ${pctTxt}  |  成交额 ${amountTxt}`;
-
-    elSummaryMain.className = 'summary-main ' +
-      (sig.side === 'up' ? '' : sig.side === 'down' ? 'bear' : 'neutral');
-  }
-
-  function renderQuality(sig) {
-    if (!sig) return;
-
-    elLevelBadge.textContent = sig.level;
-    elDirBadge.textContent = sig.dirLabel;
-    elDirBadge.className = 'badge ' + (sig.side === 'up' ? 'bull' : sig.side === 'down' ? 'bear' : 'level');
-
-    elScorePill.textContent = `${sig.level} · ${sig.score} 分`;
-    elQualityLine.textContent = `新鲜度：${sig.fresh} · 确认维度：${sig.dims.join(', ') || '无'}`;
-    elQualityReason.textContent = `• ${sig.reason}`;
-  }
-
-  function renderTracker(symbol, period) {
-    const key = `${symbol}|${period}`;
-    const tr = trackers[key];
-
-    if (!tr) {
-      elTrackStatus.textContent = '未触发追踪';
-      elTrackUpdated.textContent = `最近更新：${fmtTime(Date.now())}`;
-      elEntryPrice.textContent = '—';
-      elEntryTime.textContent = '--';
-      elCurrentPrice.textContent = fmtPrice(currentPrice);
-      elCurrentReturn.textContent = '--%';
-      elCurrentReturn.className = 'track-sub';
-      elMfeValue.textContent = '--%';
-      elMaeValue.textContent = '--%';
-      return;
-    }
-
-    const price = currentPrice !== null ? currentPrice : tr.currentPrice;
-    const rawPct = tr.entryPrice > 0 ? ((price - tr.entryPrice) / tr.entryPrice) * 100 : 0;
-    const directionalPct = tr.side === 'up' ? rawPct : -rawPct;
-
-    const mfe = Math.max(tr.mfe, directionalPct);
-    const mae = Math.min(tr.mae, directionalPct);
-
-    tr.currentPrice = price;
-    tr.returnPct = directionalPct;
-    tr.mfe = mfe;
-    tr.mae = mae;
-    tr.updatedAt = Date.now();
-    trackers[key] = tr;
-    saveTrackers();
-
-    elTrackStatus.textContent = `实时追踪中 · ${tr.side === 'up' ? '看涨' : '看跌'}`;
-    elTrackUpdated.textContent = `最近更新：${fmtTime(tr.updatedAt)}`;
-    elEntryPrice.textContent = fmtPrice(tr.entryPrice);
-    elEntryTime.textContent = fmtTime(tr.startTime);
-    elCurrentPrice.textContent = fmtPrice(price);
-
-    elCurrentReturn.textContent = `${directionalPct >= 0 ? '+' : ''}${directionalPct.toFixed(2)}%`;
-    elCurrentReturn.className = 'track-sub ' + (directionalPct >= 0 ? 'positive' : 'negative');
-
-    elMfeValue.textContent = `${mfe >= 0 ? '+' : ''}${mfe.toFixed(2)}%`;
-    elMaeValue.textContent = `${mae >= 0 ? '+' : ''}${mae.toFixed(2)}%`;
-  }
-
-  function maybeCreateOrUpdateTracker(symbol, period, sig, price) {
-    if (!sig || price === null || price === undefined) return;
-
-    // B级及以上或C级且方向明确时触发追踪
-    const shouldTrack =
-      sig.level === 'A级' ||
-      sig.level === 'B级' ||
-      (sig.level === 'C级' && Math.abs(sig.pctChange) >= 1.5);
-
-    if (!shouldTrack) return;
-
-    const key = `${symbol}|${period}`;
-    const existing = trackers[key];
-    const now = Date.now();
-
-    // 方向反转、或已超过24小时、或不存在则新建
-    const needNew =
-      !existing ||
-      existing.side !== sig.side ||
-      (now - existing.startTime > 24 * 3600 * 1000);
-
-    if (needNew) {
-      trackers[key] = {
-        symbol,
-        period,
-        side: sig.side,
-        entryPrice: price,
-        startTime: now,
-        currentPrice: price,
-        returnPct: 0,
-        mfe: 0,
-        mae: 0,
-        updatedAt: now,
-        level: sig.level,
-        score: sig.score
-      };
-      saveTrackers();
-    }
-  }
-
-  function renderAll() {
-    elSymbolName.textContent = currentSymbol;
-    elVolumeTypeText.textContent = `Volume · ${periodText(currentPeriod)}成交量`;
-    elUpdatedTag.textContent = 'UPDATED';
-
-    const sig = calculateSignal(currentKlines, currentPeriod);
-    currentSignal = sig;
-
-    renderSummary(sig);
-    renderQuality(sig);
-
-    if (sig && currentPrice !== null) {
-      maybeCreateOrUpdateTracker(currentSymbol, currentPeriod, sig, currentPrice);
-    }
-    renderTracker(currentSymbol, currentPeriod);
-  }
-
-  // ---------- WebSocket 实时价格 ----------
-  function connectPriceWS() {
-    if (ws) {
-      try { ws.close(); } catch (e) {}
-      ws = null;
-    }
-    const url = `${WS_BASE}${currentSymbol.toLowerCase()}@miniTicker`;
-    try {
-      ws = new WebSocket(url);
-    } catch (e) {
-      return;
-    }
-
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        const p = Number(msg.c || msg.p || 0);
-        if (p > 0) {
-          currentPrice = p;
-          const sig = calculateSignal(currentKlines, currentPeriod);
-          currentSignal = sig;
-          renderSummary(sig);
-          renderQuality(sig);
-          if (sig) maybeCreateOrUpdateTracker(currentSymbol, currentPeriod, sig, currentPrice);
-          renderTracker(currentSymbol, currentPeriod);
-        }
-      } catch (e) {}
-    };
-
-    ws.onclose = () => {
-      setTimeout(() => {
-        if (ws) connectPriceWS();
-      }, 3000);
-    };
-  }
-
-  // ---------- 加载当前交易对 ----------
-  async function loadCurrent() {
-    elKlineStatus.textContent = '加载中…';
-    try {
-      await loadTicker(currentSymbol);
-      await loadKlines(currentSymbol, currentPeriod);
-      const last = currentKlines[currentKlines.length - 1];
-      if (last) currentPrice = last.close;
-      renderAll();
-      connectPriceWS();
-    } catch (e) {
-      elKlineStatus.textContent = '加载失败，请检查VPN/网络';
-    }
-  }
-
-  // ---------- 扫描热门 ----------
-  async function scanHot() {
-    elScanStatus.textContent = '扫描中…';
-    elScanList.innerHTML = `<div class="scan-item"><span style="color:var(--muted)">正在扫描成交额靠前的合约…</span></div>`;
-
-    try {
-      const tickers = await fetchJson(`${FUTURES_API}/fapi/v1/ticker/24hr`);
-      const top = tickers
-        .filter(x => x.symbol.endsWith('USDT') && Number(x.quoteVolume) > 0)
-        .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
-        .slice(0, 10);
-
-      const results = [];
-      for (const t of top) {
-        try {
-          const kl = await fetchJson(`${FUTURES_API}/fapi/v1/klines?symbol=${t.symbol}&interval=${currentPeriod}&limit=30`);
-          const klines = kl.map(k => ({
-            t: Number(k[0]), open: Number(k[1]), high: Number(k[2]), low: Number(k[3]),
-            close: Number(k[4]), vol: Number(k[5]), closeTime: Number(k[6]), quoteVol: Number(k[7])
-          }));
-          // 用该交易对最新价格作为当前价
-          const price = Number(t.lastPrice);
-          const sig = calculateSignal(klines, currentPeriod);
-          if (sig) {
-            // 临时替换全局价仅用于计算方向，不修改全局状态
-            const savedPrice = currentPrice;
-            currentPrice = price;
-            const sig2 = calculateSignal(klines, currentPeriod);
-            currentPrice = savedPrice;
-            results.push({ symbol: t.symbol, sig: sig2, price });
-          }
-        } catch (e) {}
-      }
-
-      results.sort((a, b) => b.sig.score - a.sig.score);
-      const filtered = results.filter(r => r.sig.score >= 40).slice(0, 8);
-
-      if (!filtered.length) {
-        elScanStatus.textContent = `扫描完成（${periodText(currentPeriod)}）`;
-        elScanList.innerHTML = `<div class="scan-item"><span style="color:var(--muted)">当前周期暂无明显放量异动</span></div>`;
-        return;
-      }
-
-      elScanStatus.textContent = `扫描完成（${periodText(currentPeriod)}）`;
-      elScanList.innerHTML = filtered.map(r => {
-        const s = r.sig;
-        const dirCls = s.side === 'up' ? 'mini-dir-up' : 'mini-dir-down';
-        const dirTxt = s.side === 'up' ? '看涨' : '看跌';
-        return `
-          <div class="scan-item" data-symbol="${r.symbol}" style="cursor:pointer">
-            <div class="left">
-              <span class="scan-symbol">${r.symbol}</span>
-              <span class="mini-level">${s.level} ${s.score}分</span>
-              <span class="${dirCls}">${dirTxt}</span>
-            </div>
-            <div class="right">
-              <div>放量 ${s.volRatio.toFixed(2)}x · ${s.pctChange >= 0 ? '+' : ''}${s.pctChange.toFixed(2)}%</div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      // 点击扫描结果切换
-      elScanList.querySelectorAll('.scan-item[data-symbol]').forEach(item => {
-        item.addEventListener('click', () => {
-          const sym = item.getAttribute('data-symbol');
-          if (sym && sym !== currentSymbol) {
-            currentSymbol = sym;
-            elSymbolSelect.value = sym;
-            loadCurrent();
-          }
-        });
-      });
-    } catch (e) {
-      elScanStatus.textContent = '扫描失败';
-      elScanList.innerHTML = `<div class="scan-item"><span style="color:var(--red)">扫描失败，检查网络/VPN</span></div>`;
-    }
-  }
-
-  // ---------- 事件 ----------
-  elSymbolSelect.addEventListener('change', () => {
-    currentSymbol = elSymbolSelect.value;
-    loadCurrent();
-  });
-
-  elPeriodTabs.addEventListener('click', (e) => {
-    const btn = e.target.closest('.period-btn');
-    if (!btn) return;
-    const p = btn.getAttribute('data-p');
-    if (!p) return;
-    currentPeriod = p;
-    elPeriodTabs.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b === btn));
-    loadCurrent();
-  });
-
-  btnRefresh.addEventListener('click', () => {
-    loadCurrent();
-  });
-
-  btnScan.addEventListener('click', () => {
-    scanHot();
-  });
-
-  btnResetTrack.addEventListener('click', () => {
-    if (!confirm('确定清空本地所有信号追踪记录吗？')) return;
-    trackers = {};
-    saveTrackers();
-    renderTracker(currentSymbol, currentPeriod);
-    elTrackStatus.textContent = '已清空追踪';
-  });
-
-  // 定时刷新K线，避免只靠ws价格导致成交量不更新
-  setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      loadKlines(currentSymbol, currentPeriod)
-        .then(() => renderAll())
-        .catch(() => {});
-    }
-  }, 30000);
-
-  // ---------- 启动 ----------
-  loadTrackers();
-  loadTopSymbols().then(() => loadCurrent());
-})();
+let coin="BTCUSDT";
+let period="1m";
+let prices=[];
+let history=[];
+
+async function getData(){
+ try{
+  let response=await fetch(
+   `https://api.binance.com/api/v3/klines?symbol=${coin}&interval=1m&limit=100`
+  );
+  if(!response.ok)throw Error("行情请求失败");
+  let data=await response.json();
+  prices=data.map(x=>Number(x[4]));
+  drawChart();
+  analyze();
+ }catch(e){
+  document.getElementById("signal").innerText="行情连接失败";
+ }
+}
+
+async function getPrice(){
+ try{
+  let r=await fetch(
+   `https://api.binance.com/api/v3/ticker/24hr?symbol=${coin}`
+  );
+  let d=await r.json();
+  document.getElementById("price").innerText=
+   Number(d.lastPrice).toLocaleString("en-US",{
+    minimumFractionDigits:2,
+    maximumFractionDigits:4
+   });
+  let change=Number(d.priceChangePercent);
+  document.getElementById("change").innerText=
+   (change>=0?"▲ +":"▼ ")+change.toFixed(2)+"%";
+  document.getElementById("change").style.color=
+   change>=0?"#35d69a":"#ff5268";
+ }catch(e){}
+}
+
+function setCoin(c,b){
+ coin=c;
+ document.querySelectorAll(".coins button")
+ .forEach(x=>x.classList.remove("active"));
+ b.classList.add("active");
+ prices=[];
+ getData();
+ getPrice();
+}
+
+function setPeriod(p,b){
+ period=p;
+ document.querySelectorAll(".periods button")
+ .forEach(x=>x.classList.remove("active"));
+ b.classList.add("active");
+ analyze();
+}
+
+function ema(data,n){
+ let k=2/(n+1),v=data[0];
+ for(let x of data.slice(1))v=x*k+v*(1-k);
+ return v;
+}
+
+function analyze(){
+ if(prices.length<30)return;
+
+ let short=ema(prices.slice(-15),5);
+ let long=ema(prices.slice(-30),15);
+ let momentum=(prices.at(-1)-prices.at(-6))/prices.at(-6)*100;
+
+ let score=(short-long)/long*100*3+momentum*2;
+
+ let direction=score>0.015?"涨":
+ score< -0.015?"跌":"震荡";
+
+ let confidence=Math.min(85,Math.max(50,
+  50+Math.abs(score)*120));
+
+ let el=document.getElementById("signal");
+ el.innerText=direction;
+ el.className=direction==="涨"?"up":
+ direction==="跌"?"down":"neutral";
+
+ document.getElementById("confidence").innerText=
+ "模型方向强度："+confidence.toFixed(1)+"%";
+
+ document.getElementById("bar").style.width=
+ confidence+"%";
+
+ ["1m","3m","5m"].forEach((p,i)=>{
+  let factor=[1,1.4,1.8][i];
+  let s=score*factor;
+  let dir=s>0.015?"看涨":s< -0.015?"看跌":"观望";
+  let node=document.getElementById("s"+p[0]);
+  node.innerText=dir;
+  node.className=dir==="看涨"?"up":
+   dir==="看跌"?"down":"neutral";
+  document.getElementById("p"+p[0]).innerText=
+   "趋势强度："+Math.min(85,50+Math.abs(s)*120).toFixed(1)+"%";
+ });
+
+}
+
+function drawChart(){
+ let c=document.getElementById("chart");
+ let ctx=c.getContext("2d");
+ c.width=c.clientWidth*devicePixelRatio;
+ c.height=220*devicePixelRatio;
+ ctx.scale(devicePixelRatio,devicePixelRatio);
+ let w=c.clientWidth,h=220;
+ ctx.clearRect(0,0,w,h);
+
+ let data=prices.slice(-60);
+ if(data.length<2)return;
+
+ let min=Math.min(...data);
+ let max=Math.max(...data);
+ let range=max-min||1;
+
+ ctx.beginPath();
+ data.forEach((v,i)=>{
+  let x=i/(data.length-1)*w;
+  let y=h-10-(v-min)/range*(h-20);
+  i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+ });
+ ctx.strokeStyle="#35d69a";
+ ctx.lineWidth=2;
+ ctx.stroke();
+}
+
+function saveHistory(){
+ let s=document.getElementById("signal").innerText;
+ if(!["涨","跌"].includes(s))return;
+
+ history.unshift({
+  time:new Date().toLocaleTimeString(),
+  coin,period,s
+ });
+ history=history.slice(0,20);
+
+ document.getElementById("history").innerHTML=
+ history.map(x=>`
+ <tr>
+ <td>${x.time}</td>
+ <td>${x.coin}</td>
+ <td>${x.period}</td>
+ <td class="${x.s==="涨"?"up":"down"}">${x.s}</td>
+ </tr>`).join("");
+}
+
+function countdown(){
+ let now=Date.now();
+ let duration=period==="1m"?60000:
+ period==="3m"?180000:300000;
+ let remain=duration-now%duration;
+ document.getElementById("countdown").innerText=
+ Math.floor(remain/60000)+":"+
+ String(Math.floor(remain%60000/1000)).padStart(2,"0");
+}
+
+getData();
+getPrice();
+
+setInterval(getData,10000);
+setInterval(getPrice,3000);
+setInterval(countdown,1000);
+setInterval(saveHistory,60000);
 </script>
 </body>
-        </html>
+</html>
