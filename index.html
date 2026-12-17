@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>事件合约 · 币安秒级原型</title>
+<title>事件合约 · 多周期预测原型</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -23,98 +23,122 @@
     min-height: 100vh;
     display: flex;
     justify-content: center;
-    padding: 24px 16px;
+    padding: 20px 14px 40px;
   }
-  .app { width: 100%; max-width: 520px; }
+  .app { width: 100%; max-width: 540px; }
 
   .header {
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }
-  .symbol {
-    display: flex; align-items: baseline; gap: 8px;
-  }
-  .symbol strong { font-size: 22px; letter-spacing: 0.5px; }
+  .symbol { display: flex; align-items: baseline; gap: 8px; }
+  .symbol strong { font-size: 21px; }
   .symbol span { font-size: 12px; color: var(--muted); }
-
   .conn {
     font-size: 12px; padding: 4px 10px; border-radius: 999px;
     border: 1px solid var(--border); color: var(--muted);
   }
   .conn.live { color: var(--up); border-color: var(--up); }
 
-  .price-card {
+  .card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 20px; margin-bottom: 16px;
+    border-radius: 16px; padding: 18px; margin-bottom: 14px;
   }
+
   .price-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .price {
-    font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums;
+    font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums;
     transition: color 0.15s;
   }
   .price.flash-up { color: var(--up); }
   .price.flash-down { color: var(--down); }
   .price-sub {
-    display: flex; gap: 16px; margin-top: 8px;
+    display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px;
     font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
   }
 
-  .contract-card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 20px;
+  .section-title {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+  }
+  .section-title h3 { font-size: 15px; }
+  .section-title span { font-size: 11px; color: var(--muted); }
+
+  .pred-list { display: flex; flex-direction: column; gap: 10px; }
+  .pred-item {
+    background: #0f131a; border: 1px solid #1e2532;
+    border-radius: 12px; padding: 12px;
+  }
+  .pred-top {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+  }
+  .tf { font-size: 14px; font-weight: 700; }
+  .dir {
+    font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+  }
+  .dir.up { color: var(--up); background: rgba(14,203,129,0.14); }
+  .dir.down { color: var(--down); background: rgba(246,70,93,0.14); }
+  .dir.neutral { color: var(--accent); background: rgba(240,185,11,0.14); }
+
+  .bar-bg {
+    height: 7px; background: #1b2230; border-radius: 999px; overflow: hidden;
+    margin: 6px 0;
+  }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
+  .bar-fill.up { background: var(--up); }
+  .bar-fill.down { background: var(--down); }
+
+  .pred-meta {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
   }
 
   .round-header {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
   .round-label { font-size: 13px; color: var(--muted); }
   .countdown {
-    font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums;
+    font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums;
     color: var(--accent);
   }
 
   .ref-row {
     display: flex; justify-content: space-between;
-    font-size: 13px; color: var(--muted); margin-bottom: 16px;
-    padding: 10px 12px; background: #0f131a; border-radius: 10px;
+    font-size: 13px; color: var(--muted); margin-bottom: 12px;
+    padding: 9px 12px; background: #0f131a; border-radius: 10px;
     font-variant-numeric: tabular-nums;
   }
 
-  .actions { display: flex; gap: 12px; margin-bottom: 16px; }
+  .actions { display: flex; gap: 10px; margin-bottom: 14px; }
   .btn {
-    flex: 1; border: none; border-radius: 12px; padding: 16px 12px;
+    flex: 1; border-radius: 12px; padding: 14px 10px;
     font-size: 15px; font-weight: 600; cursor: pointer;
-    transition: opacity 0.15s, transform 0.05s;
     display: flex; flex-direction: column; align-items: center; gap: 4px;
   }
-  .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn-up { background: rgba(14, 203, 129, 0.15); color: var(--up); border: 1px solid rgba(14,203,129,0.35); }
-  .btn-down { background: rgba(246, 70, 93, 0.15); color: var(--down); border: 1px solid rgba(246,70,93,0.35); }
+  .btn-up { background: rgba(14,203,129,0.15); color: var(--up); border: 1px solid rgba(14,203,129,0.35); }
+  .btn-down { background: rgba(246,70,93,0.15); color: var(--down); border: 1px solid rgba(246,70,93,0.35); }
   .btn small { font-size: 11px; font-weight: 400; opacity: 0.8; }
 
-  .stake-row {
-    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
-  }
+  .stake-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .stake-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
   .stake-row input {
     flex: 1; background: #0f131a; border: 1px solid var(--border);
     border-radius: 8px; padding: 10px 12px; color: var(--text);
-    font-size: 14px; outline: none; font-variant-numeric: tabular-nums;
+    font-size: 14px; outline: none;
   }
-  .stake-row input:focus { border-color: var(--accent); }
 
   .balance-row {
     display: flex; justify-content: space-between;
-    font-size: 13px; color: var(--muted); margin-bottom: 16px;
-    font-variant-numeric: tabular-nums;
+    font-size: 13px; color: var(--muted); margin-bottom: 12px;
   }
   .balance-row strong { color: var(--text); }
 
   .result {
-    text-align: center; padding: 14px; border-radius: 12px;
-    font-size: 14px; font-weight: 600; margin-bottom: 16px;
+    text-align: center; padding: 12px; border-radius: 12px;
+    font-size: 14px; font-weight: 600; margin-bottom: 12px;
     display: none;
   }
   .result.show { display: block; }
@@ -123,21 +147,19 @@
 
   .history-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
   .history {
-    max-height: 180px; overflow-y: auto;
+    max-height: 150px; overflow-y: auto;
     display: flex; flex-direction: column; gap: 6px;
   }
   .history-item {
     display: flex; justify-content: space-between;
-    font-size: 12px; padding: 8px 10px;
-    background: #0f131a; border-radius: 8px;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
+    font-size: 12px; padding: 7px 10px;
+    background: #0f131a; border-radius: 8px; color: var(--muted);
   }
   .history-item .win { color: var(--up); }
   .history-item .lose { color: var(--down); }
 
   .note {
-    margin-top: 16px; font-size: 11px; color: var(--muted);
+    margin-top: 12px; font-size: 11px; color: var(--muted);
     line-height: 1.6; text-align: center;
   }
 </style>
@@ -148,24 +170,34 @@
   <div class="header">
     <div class="symbol">
       <strong>BTCUSDT</strong>
-      <span>事件合约 · 1s 窗口</span>
+      <span>多周期预测 · 1s触发</span>
     </div>
     <div class="conn" id="conn">连接中…</div>
   </div>
 
-  <div class="price-card">
+  <div class="card">
     <div class="price-label">最新成交价</div>
     <div class="price" id="price">—</div>
     <div class="price-sub">
-      <span>1s 开盘：<b id="openPrice">—</b></span>
+      <span>本秒开盘：<b id="openPrice">—</b></span>
       <span>本秒变化：<b id="change">—</b></span>
+      <span>K线数据：<b id="klineStatus">加载中</b></span>
     </div>
   </div>
 
-  <div class="contract-card">
+  <div class="card">
+    <div class="section-title">
+      <h3>多周期预测指标</h3>
+      <span id="predTime">每秒刷新</span>
+    </div>
+    <div class="pred-list" id="predList">
+      <div class="pred-item"><div class="pred-meta"><span>等待实时行情…</span></div></div>
+    </div>
+  </div>
 
+  <div class="card">
     <div class="round-header">
-      <span class="round-label">当前窗口剩余</span>
+      <span class="round-label">1秒窗口剩余</span>
       <span class="countdown" id="countdown">1.0</span>
     </div>
 
@@ -196,14 +228,13 @@
 
     <div class="result" id="result"></div>
 
-    <div class="history-title">最近结果</div>
+    <div class="history-title">1秒模拟结果</div>
     <div class="history" id="history"></div>
-
   </div>
 
   <div class="note">
-    前端模拟原型 · 不涉及真实资金、订单簿撮合与清算。<br>
-    结算规则：以每秒开盘价为参考，当前秒最后一笔成交价 ≥ 开盘价则“看涨”胜，否则“看跌”胜。
+    多周期预测由 1分钟K线 EMA / RSI / 动量综合评分生成，仅作演示，不保证准确。<br>
+    不涉及真实资金；1秒与短线高频博弈风险极高，请勿实盘冲动操作。
   </div>
 
 </div>
@@ -212,12 +243,16 @@
 (() => {
   const SYMBOL = 'btcusdt';
   const WS_URL = `wss://fstream.binance.com/market/ws/${SYMBOL}@aggTrade`;
+  const KLINE_URL = 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=100';
 
   const $ = id => document.getElementById(id);
   const elConn = $('conn');
   const elPrice = $('price');
   const elOpen = $('openPrice');
   const elChange = $('change');
+  const elKlineStatus = $('klineStatus');
+  const elPredList = $('predList');
+  const elPredTime = $('predTime');
   const elCountdown = $('countdown');
   const elRef = $('refPrice');
   const elBalance = $('balance');
@@ -235,6 +270,8 @@
 
   let currentPrice = null;
   let prevPrice = null;
+  let klines = [];
+  let klineLoaded = false;
 
   let secondOpen = null;
   let secondKey = null;
@@ -244,7 +281,10 @@
 
   function fmt(n, digits = 2) {
     if (n === null || n === undefined || isNaN(n)) return '—';
-    return Number(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return Number(n).toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
+    });
   }
 
   function setConn(text, live) {
@@ -282,6 +322,185 @@
     }
   }
 
+  // ---------- K线获取与实时合并 ----------
+  async function loadKlines() {
+    try {
+      const res = await fetch(KLINE_URL, { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 20) {
+        klines = data.map(k => ({
+          t: Number(k[0]),
+          open: Number(k[1]),
+          high: Number(k[2]),
+          low: Number(k[3]),
+          close: Number(k[4]),
+          vol: Number(k[5])
+        }));
+        klineLoaded = true;
+        elKlineStatus.textContent = '已加载';
+        computeAndRenderPrediction();
+      }
+    } catch (e) {
+      elKlineStatus.textContent = '暂用秒级动量';
+    }
+  }
+
+  function mergeTickIntoKline(price, qty) {
+    const nowMin = Math.floor(Date.now() / 60000) * 60000;
+    if (!klines.length) return;
+    const last = klines[klines.length - 1];
+
+    if (nowMin === last.t) {
+      last.close = price;
+      if (price > last.high) last.high = price;
+      if (price < last.low) last.low = price;
+      last.vol += qty;
+    } else if (nowMin > last.t) {
+      klines.push({
+        t: nowMin,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        vol: qty
+      });
+      if (klines.length > 120) klines.shift();
+    }
+  }
+
+  // ---------- 指标计算 ----------
+  function calcEMA(values, period) {
+    if (!values.length) return 0;
+    const k = 2 / (period + 1);
+    let ema = values[0];
+    for (let i = 1; i < values.length; i++) {
+      ema = values[i] * k + ema * (1 - k);
+    }
+    return ema;
+  }
+
+  function calcRSI(closes, period = 14) {
+    if (closes.length <= period) return 50;
+    let gain = 0, loss = 0;
+    for (let i = closes.length - period; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff >= 0) gain += diff;
+      else loss -= diff;
+    }
+    const avgGain = gain / period;
+    const avgLoss = loss / period;
+    if (avgLoss === 0) return 100;
+    const rs = avgGain / avgLoss;
+    return 100 - 100 / (1 + rs);
+  }
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function getPredictionForPeriod(periodMin, closes, ema9, ema21, ema50, rsi, volRatio) {
+    const n = closes.length;
+    const price = closes[n - 1];
+
+    const lookback = Math.min(n - 1, Math.max(1, periodMin));
+    const base = closes[n - 1 - lookback] || price;
+    const ret = base ? (price - base) / base : 0;
+
+    const trendShort = price ? (ema9 - ema21) / price : 0;
+    const trendMid = price ? (ema21 - ema50) / price : 0;
+
+    // 分数权重随时间周期调整
+    const wRet = periodMin <= 1 ? 180 : periodMin <= 3 ? 140 : 110;
+    const wTrend = periodMin <= 1 ? 420 : 360;
+    const wRsi = periodMin <= 3 ? 0.65 : 0.9;
+
+    const rsiScore = (rsi - 50) / 20;
+    let score =
+      clamp(ret * wRet, -1.6, 1.6) +
+      clamp(trendShort * wTrend, -1.6, 1.6) +
+      clamp(trendMid * 260, -1.2, 1.2) +
+      clamp(rsiScore * wRsi, -1.2, 1.2) +
+      clamp((volRatio - 1) * 0.35 * Math.sign(ret || 1), -0.8, 0.8);
+
+    score = clamp(score, -2.5, 2.5);
+
+    const probUp = 50 + 24 * Math.tanh(score);
+    const isUp = probUp >= 50;
+    const confidence = Math.round(isUp ? probUp : 100 - probUp);
+
+    let dir = isUp ? 'up' : 'down';
+    let label = isUp ? '看涨' : '看跌';
+    if (confidence <= 52) {
+      dir = 'neutral';
+      label = isUp ? '震荡偏多' : '震荡偏空';
+    }
+
+    const reason = [
+      `EMA${ema9 >= ema21 ? '多' : '空'}`,
+      `RSI ${rsi.toFixed(0)}`,
+      `${periodMin}分动量 ${(ret * 100).toFixed(2)}%`
+    ].join(' · ');
+
+    return { periodMin, dir, label, confidence, reason };
+  }
+
+  function computeAndRenderPrediction() {
+    if (currentPrice === null) return;
+
+    // 若没有K线，退化用当前秒动量生成占位预测
+    if (!klines.length) {
+      elPredList.innerHTML = `
+        <div class="pred-item">
+          <div class="pred-top">
+            <span class="tf">1m / 3m / 5m / 10m</span>
+            <span class="dir neutral">数据加载中</span>
+          </div>
+          <div class="pred-meta"><span>正在获取 1分钟 K线，收到后自动刷新</span></div>
+        </div>`;
+      return;
+    }
+
+    const closes = klines.map(k => k.close);
+    // 用最新价更新最后一根收盘
+    closes[closes.length - 1] = currentPrice;
+
+    const ema9 = calcEMA(closes, 9);
+    const ema21 = calcEMA(closes, 21);
+    const ema50 = calcEMA(closes, 50);
+    const rsi = calcRSI(closes, 14);
+
+    const lastVols = klines.slice(-3).map(k => k.vol);
+    const prevVols = klines.slice(-9, -3).map(k => k.vol);
+    const avgLast = lastVols.reduce((a, b) => a + b, 0) / Math.max(1, lastVols.length);
+    const avgPrev = prevVols.reduce((a, b) => a + b, 0) / Math.max(1, prevVols.length);
+    const volRatio = avgPrev > 0 ? avgLast / avgPrev : 1;
+
+    const periods = [1, 3, 5, 10];
+    const preds = periods.map(p =>
+      getPredictionForPeriod(p, closes, ema9, ema21, ema50, rsi, volRatio)
+    );
+
+    elPredList.innerHTML = preds.map(p => `
+      <div class="pred-item">
+        <div class="pred-top">
+          <span class="tf">${p.periodMin} 分钟</span>
+          <span class="dir ${p.dir}">${p.label} ${p.confidence}%</span>
+        </div>
+        <div class="bar-bg">
+          <div class="bar-fill ${p.dir === 'down' ? 'down' : 'up'}" style="width:${p.confidence}%"></div>
+        </div>
+        <div class="pred-meta">
+          <span>${p.reason}</span>
+          <span>置信 ${p.confidence}%</span>
+        </div>
+      </div>
+    `).join('');
+
+    const nowStr = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    elPredTime.textContent = `更新 ${nowStr}`;
+  }
+
+  // ---------- 1秒窗口 ----------
   function alignSecondWindow() {
     const nowSec = Math.floor(Date.now() / 1000);
     if (secondKey !== nowSec) {
@@ -292,6 +511,7 @@
       secondOpen = currentPrice;
       position = null;
       updateButtons();
+      computeAndRenderPrediction();
     }
   }
 
@@ -302,22 +522,18 @@
     const side = position.side;
     const stake = position.stake;
 
-    let win = false;
-    if (side === 'up') win = finalPrice >= ref;
-    else win = finalPrice < ref;
-
+    const win = side === 'up' ? finalPrice >= ref : finalPrice < ref;
     balance += win ? stake : -stake;
     if (balance < 0) balance = 0;
 
-    const item = {
+    history.unshift({
       side,
       ref,
       final: finalPrice,
       stake,
       win,
       time: new Date().toLocaleTimeString('zh-CN', { hour12: false })
-    };
-    history.unshift(item);
+    });
     if (history.length > 20) history.pop();
 
     renderBalance();
@@ -334,9 +550,7 @@
     elResult.textContent = win
       ? `✓ 本秒预测正确，+${fmt(stake)} USDT`
       : `✗ 本秒预测错误，-${fmt(stake)} USDT`;
-    setTimeout(() => {
-      elResult.classList.remove('show');
-    }, 2200);
+    setTimeout(() => elResult.classList.remove('show'), 2200);
   }
 
   function renderHistory() {
@@ -358,18 +572,10 @@
   }
 
   function placeOrder(side) {
-    if (position) return;
-    if (currentPrice === null || secondOpen === null) return;
-
+    if (position || currentPrice === null || secondOpen === null) return;
     const stake = Number(stakeInput.value);
-    if (!stake || stake <= 0) {
-      alert('请输入有效的投入金额');
-      return;
-    }
-    if (stake > balance) {
-      alert('余额不足');
-      return;
-    }
+    if (!stake || stake <= 0) return alert('请输入有效金额');
+    if (stake > balance) return alert('余额不足');
 
     position = {
       side,
@@ -383,6 +589,7 @@
   btnUp.addEventListener('click', () => placeOrder('up'));
   btnDown.addEventListener('click', () => placeOrder('down'));
 
+  // ---------- WebSocket ----------
   function connect() {
     setConn('连接中…', false);
     try {
@@ -403,22 +610,22 @@
       lastMessageAt = Date.now();
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
-
       const payload = msg.data ? msg.data : msg;
       if (payload.e !== 'aggTrade') return;
 
       const p = Number(payload.p);
+      const q = Number(payload.q || 0);
       if (!p || isNaN(p)) return;
 
       currentPrice = p;
+      mergeTickIntoKline(p, q);
       alignSecondWindow();
       renderPrice();
+      computeAndRenderPrediction();
       updateButtons();
     };
 
-    ws.onerror = () => {
-      setConn('连接异常', false);
-    };
+    ws.onerror = () => setConn('连接异常', false);
 
     ws.onclose = () => {
       setConn('已断开', false);
@@ -453,6 +660,8 @@
   renderBalance();
   renderHistory();
   tickCountdown();
+  loadKlines();
+  setInterval(loadKlines, 60000); // 每分钟同步一次K线
   connect();
 })();
 </script>
